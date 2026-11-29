@@ -18,6 +18,7 @@ from app.core.deps import require_school_operator
 from app.models.school import School, SchoolCurriculum, SchoolType
 from app.models.user import TeacherProfile, User, UserRole
 from app.schemas.workspace import WorkspaceSignupRequest
+from app.services.rate_limit_service import RateLimitExceededError
 from app.services.workspace_service import (
     HANDLE_MAX_ATTEMPTS,
     HANDLE_SUFFIX_ALPHABET,
@@ -31,6 +32,7 @@ from app.services.workspace_service import (
     create_workspace,
     generate_student_handle,
     get_workspace_context,
+    guard_workspace_signup,
     is_workspace_owner,
     is_workspace_school,
     sign_up_workspace,
@@ -68,6 +70,7 @@ def _signup(**overrides: Any) -> WorkspaceSignupRequest:
         "country": "Singapore",
         "timezone": "Asia/Singapore",
         "curriculum_id": uuid.uuid4(),
+        "captcha_token": "turnstile-token",
     }
     data.update(overrides)
     return WorkspaceSignupRequest(**data)
@@ -593,3 +596,44 @@ async def test_add_user_with_generated_handle_when_other_integrity_error_then_re
         await add_user_with_generated_handle(mock_db, _build_student(uuid.uuid4()), "Emma")
 
     mock_db.add.assert_called_once()
+
+
+# ── guard_workspace_signup ───────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_guard_workspace_signup_when_checks_pass_then_rate_limits_then_captcha() -> None:
+    redis = MagicMock()
+    calls: list[str] = []
+    data = _signup()
+
+    with (
+        patch(
+            "app.services.workspace_service.enforce_signup_rate_limits",
+            new=AsyncMock(side_effect=lambda *a: calls.append("rate_limit")),
+        ) as limits,
+        patch(
+            "app.services.workspace_service.verify_turnstile_token",
+            new=AsyncMock(side_effect=lambda *a: calls.append("captcha")),
+        ) as captcha,
+    ):
+        await guard_workspace_signup(redis, "203.0.113.7", data)
+
+    assert calls == ["rate_limit", "captcha"]
+    limits.assert_awaited_once_with(redis, "203.0.113.7", "ana@example.com")
+    captcha.assert_awaited_once_with("turnstile-token", "203.0.113.7")
+
+
+@pytest.mark.asyncio
+async def test_guard_workspace_signup_when_rate_limited_then_raises_without_calling_captcha() -> None:
+    with (
+        patch(
+            "app.services.workspace_service.enforce_signup_rate_limits",
+            new=AsyncMock(side_effect=RateLimitExceededError(60)),
+        ),
+        patch("app.services.workspace_service.verify_turnstile_token", new=AsyncMock()) as captcha,
+    ):
+        with pytest.raises(RateLimitExceededError):
+            await guard_workspace_signup(MagicMock(), "203.0.113.7", _signup())
+
+    captcha.assert_not_awaited()

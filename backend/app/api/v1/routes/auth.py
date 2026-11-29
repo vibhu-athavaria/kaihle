@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.client_ip import get_client_ip
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_token_payload, require_full_access, require_role
@@ -29,12 +30,22 @@ from app.schemas.auth import (
 )
 from app.schemas.workspace import WorkspaceSignupRequest, WorkspaceSignupResponse
 from app.services.auth_service import AuthService, SchoolNotFoundError
-from app.services.workspace_service import WorkspaceRestrictionError, WorkspaceSignupError, sign_up_workspace
+from app.services.captcha_service import CaptchaUnavailableError, CaptchaVerificationError
+from app.services.rate_limit_service import RateLimitExceededError, RateLimitUnavailableError
+from app.services.workspace_service import (
+    WorkspaceRestrictionError,
+    WorkspaceSignupError,
+    guard_workspace_signup,
+    sign_up_workspace,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 WORKSPACE_SIGNUP_MESSAGE = "If this email can be used, we have sent a link to set up your account."
+SIGNUP_RATE_LIMITED_MESSAGE = "Too many signup attempts. Please try again later."
+SIGNUP_CAPTCHA_FAILED_MESSAGE = "We could not verify that you are human. Please try again."
+SIGNUP_UNAVAILABLE_MESSAGE = "Signup is temporarily unavailable. Please try again shortly."
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
@@ -81,9 +92,23 @@ async def signup_workspace(
     """Self-serve signup for an independent teacher or a family. Public, behind WORKSPACE_SIGNUP_ENABLED.
 
     Returns the same 202 body whether or not the email is new, so it cannot be used to probe accounts.
+    Rate limited per IP and per email (429) and CAPTCHA-checked (400). If Redis or Turnstile is
+    down it fails closed (503) rather than accept unchecked signups.
     """
     if not settings.workspace_signup_enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    try:
+        await guard_workspace_signup(request.app.state.redis, get_client_ip(request), body)
+    except RateLimitExceededError as e:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=SIGNUP_RATE_LIMITED_MESSAGE,
+            headers={"Retry-After": str(e.retry_after_seconds)},
+        )
+    except CaptchaVerificationError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=SIGNUP_CAPTCHA_FAILED_MESSAGE)
+    except (RateLimitUnavailableError, CaptchaUnavailableError):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=SIGNUP_UNAVAILABLE_MESSAGE)
     base_url = str(request.base_url).rstrip("/")
     try:
         await sign_up_workspace(db, body, base_url)

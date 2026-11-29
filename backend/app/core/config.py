@@ -64,6 +64,19 @@ class Settings(BaseSettings):
     # Off by default: public signup must not go live before the children's-data (D2) and
     # billing (D8) tasks are done. When off, the endpoint returns 404.
     workspace_signup_enabled: bool = False
+    # Abuse guards on that endpoint (plan slice S3c). Fixed-window counters in Redis: one per
+    # client IP, one per email address. Over either limit the endpoint returns 429.
+    signup_rate_limit_per_ip: int = Field(default=5, gt=0)
+    signup_rate_limit_ip_window_seconds: int = Field(default=3600, gt=0)
+    signup_rate_limit_per_email: int = Field(default=3, gt=0)
+    signup_rate_limit_email_window_seconds: int = Field(default=86400, gt=0)
+    # Cloudflare Turnstile secret, checked server-side on every signup. Required whenever
+    # WORKSPACE_SIGNUP_ENABLED is true (see _validate_workspace_signup).
+    turnstile_secret_key: str = ""
+    turnstile_timeout_seconds: float = Field(default=5.0, gt=0)
+    # How many reverse proxies in front of the app append to X-Forwarded-For. 0 = use the TCP
+    # peer address. On Render set 1. Never trust the leftmost entry: the client writes it.
+    trusted_proxy_hops: int = Field(default=0, ge=0)
     # Path to a JSON file mapping model string -> {"input_per_1k": float, "output_per_1k": float}.
     # The ONLY way a self-hosted endpoint gets a cost; LiteLLM has no prices for one. Empty by
     # default and never committed with contents — no model names live in this repo.
@@ -200,6 +213,16 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"Required LLM model environment variables are not set: {', '.join(missing)}. "
                 f"Configure them in your .env file or deployment environment."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_workspace_signup(self) -> "Settings":
+        """Fail fast if public signup is switched on without its CAPTCHA, in every environment."""
+        if self.workspace_signup_enabled and not self.turnstile_secret_key:
+            raise ValueError(
+                "WORKSPACE_SIGNUP_ENABLED is true but TURNSTILE_SECRET_KEY is not set. "
+                "For local development use Cloudflare's always-pass test secret."
             )
         return self
 

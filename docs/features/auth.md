@@ -51,7 +51,7 @@ Supported roles: STUDENT, TEACHER, SCHOOL_ADMIN, PARENT, KAIHLE_ADMIN.
 
 - Routes: `backend/app/api/v1/routes/auth.py`
   - `POST /auth/register` – KAIHLE_ADMIN only: create a user with any role in any school (inactive, no tokens).
-  - `POST /auth/signup/workspace` – public self-serve signup for a teacher or family workspace, behind `WORKSPACE_SIGNUP_ENABLED` (404 when off). Always 202 with the same body; emails a `password_setup` magic link.
+  - `POST /auth/signup/workspace` – public self-serve signup for a teacher or family workspace, behind `WORKSPACE_SIGNUP_ENABLED` (404 when off). Always 202 with the same body; emails a `password_setup` magic link. Guarded before any DB work by a Redis rate limit per IP and per email (429 with `Retry-After`) and a server-side Cloudflare Turnstile check of the body's `captcha_token` (400). Redis or Turnstile down: 503. See `rate_limit_service.py`, `captcha_service.py`, `core/client_ip.py`.
   - `POST /auth/login` – email/password login.
   - `POST /auth/magic-link` – send magic link email.
   - `GET /auth/magic-link/verify?token={token}` – validate magic link, return scoped JWT.

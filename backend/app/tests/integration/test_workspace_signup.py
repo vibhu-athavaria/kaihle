@@ -6,29 +6,58 @@ WORKSPACE_SIGNUP_ENABLED, off by default.
 """
 
 import uuid
-from collections.abc import Generator
+from collections.abc import AsyncGenerator, Generator
 from typing import Any
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+import pytest_asyncio
 from httpx import AsyncClient
+from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import decode_token
+from app.main import app
 from app.models.curriculum import Curriculum
 from app.models.school import School, SchoolCurriculum, SchoolType
 from app.models.user import TeacherProfile, User, UserRole
+from app.services.captcha_service import CaptchaUnavailableError, CaptchaVerificationError
 from app.tests.integration.conftest import make_auth_header
 
 SIGNUP_URL = "/api/v1/auth/signup/workspace"
+SIGNUP_KEYS = "ratelimit:signup:*"
+
+
+async def _clear_signup_counters(redis: Redis) -> None:
+    keys = [key async for key in redis.scan_iter(match=SIGNUP_KEYS)]
+    if keys:
+        await redis.delete(*keys)
+
+
+@pytest_asyncio.fixture
+async def real_redis() -> AsyncGenerator[Redis, None]:
+    """The real Redis from REDIS_URL, so rate limits are counted for real. Counters start empty."""
+    redis = Redis.from_url(settings.redis_url)
+    await _clear_signup_counters(redis)
+    app.state.redis = redis
+    yield redis
+    await _clear_signup_counters(redis)
+    await redis.aclose()
 
 
 @pytest.fixture
-def signup_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+def captcha() -> Generator[AsyncMock, None, None]:
+    """Stand-in for the Turnstile call (an external service). Passes unless a test says otherwise."""
+    with patch("app.services.workspace_service.verify_turnstile_token", new=AsyncMock()) as verify:
+        yield verify
+
+
+@pytest.fixture
+def signup_enabled(monkeypatch: pytest.MonkeyPatch, real_redis: Redis, captcha: AsyncMock) -> None:
     monkeypatch.setattr(settings, "workspace_signup_enabled", True)
 
 
@@ -48,6 +77,7 @@ def _body(curriculum: Curriculum, **overrides: Any) -> dict[str, Any]:
         "timezone": "Asia/Singapore",
         "city": "Singapore",
         "curriculum_id": str(curriculum.id),
+        "captcha_token": "turnstile-token",
     }
     body.update(overrides)
     return body
@@ -181,7 +211,13 @@ async def test_signup_workspace_when_flag_off_then_404(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "overrides",
-    [{"kind": "school"}, {"kind": "SCHOOL_ADMIN"}, {"timezone": "Mars/Olympus"}, {"email": "not-an-email"}],
+    [
+        {"kind": "school"},
+        {"kind": "SCHOOL_ADMIN"},
+        {"timezone": "Mars/Olympus"},
+        {"email": "not-an-email"},
+        {"captcha_token": ""},
+    ],
 )
 async def test_signup_workspace_when_invalid_body_then_422(
     client: AsyncClient,
@@ -245,6 +281,128 @@ async def test_signup_workspace_when_concurrent_signup_takes_email_then_same_202
 
     assert response.status_code == 202
     assert "message" in response.json()
+
+
+# ── Abuse guards: rate limits and CAPTCHA (plan slice S3c) ───────────────────
+
+
+@pytest.mark.asyncio
+async def test_signup_workspace_when_ip_over_limit_then_429_with_retry_after_and_nothing_created(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+    sent_emails: AsyncMock,
+    captcha: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "signup_rate_limit_per_ip", 2)
+    before = await _school_count(db_session)
+
+    allowed = [await client.post(SIGNUP_URL, json=_body(test_curriculum)) for _ in range(2)]
+    blocked = await client.post(SIGNUP_URL, json=_body(test_curriculum))
+
+    assert [r.status_code for r in allowed] == [202, 202]
+    assert blocked.status_code == 429
+    retry_after = int(blocked.headers["Retry-After"])
+    assert 0 < retry_after <= settings.signup_rate_limit_ip_window_seconds
+    assert await _school_count(db_session) == before + 2
+    # The limit is checked before the CAPTCHA, so a flood never reaches Cloudflare.
+    assert captcha.await_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("registered", [True, False])
+async def test_signup_workspace_when_email_over_limit_from_many_ips_then_same_429_registered_or_not(
+    client: AsyncClient,
+    test_curriculum: Curriculum,
+    user: User,
+    signup_enabled: None,
+    sent_emails: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+    registered: bool,
+) -> None:
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+    monkeypatch.setattr(settings, "signup_rate_limit_per_email", 2)
+    email = user.email if registered else f"new-{uuid.uuid4().hex[:8]}@example.com"
+
+    responses = [
+        await client.post(
+            SIGNUP_URL,
+            json=_body(test_curriculum, email=email),
+            headers={"X-Forwarded-For": f"203.0.113.{n}"},
+        )
+        for n in range(3)
+    ]
+
+    # Each request comes from a different IP, so only the per-email counter can block it.
+    # A registered email is limited exactly like a new one: the 429 reveals nothing.
+    assert [r.status_code for r in responses] == [202, 202, 429]
+    assert responses[2].json() == {"detail": "Too many signup attempts. Please try again later."}
+
+
+@pytest.mark.asyncio
+async def test_signup_workspace_when_captcha_rejected_then_400_and_nothing_created(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+    sent_emails: AsyncMock,
+    captcha: AsyncMock,
+) -> None:
+    captcha.side_effect = CaptchaVerificationError("CAPTCHA check failed")
+    before = await _school_count(db_session)
+
+    response = await client.post(SIGNUP_URL, json=_body(test_curriculum))
+
+    assert response.status_code == 400
+    assert await _school_count(db_session) == before
+    sent_emails.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_signup_workspace_when_captcha_provider_unavailable_then_503_and_nothing_created(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+    sent_emails: AsyncMock,
+    captcha: AsyncMock,
+) -> None:
+    captcha.side_effect = CaptchaUnavailableError()
+    before = await _school_count(db_session)
+
+    response = await client.post(SIGNUP_URL, json=_body(test_curriculum))
+
+    assert response.status_code == 503
+    assert await _school_count(db_session) == before
+    sent_emails.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_signup_workspace_when_redis_unreachable_then_503_and_nothing_created(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+    sent_emails: AsyncMock,
+    captcha: AsyncMock,
+) -> None:
+    # Port 1 has nothing listening: a real connection failure, not a mock.
+    unreachable = Redis.from_url("redis://127.0.0.1:1/0", socket_connect_timeout=0.5)
+    app.state.redis = unreachable
+    before = await _school_count(db_session)
+
+    try:
+        response = await client.post(SIGNUP_URL, json=_body(test_curriculum))
+    finally:
+        await unreachable.aclose()
+
+    # Fail closed: without its rate limit the endpoint refuses rather than accept unchecked signups.
+    assert response.status_code == 503
+    assert await _school_count(db_session) == before
+    captcha.assert_not_awaited()
+    sent_emails.assert_not_awaited()
 
 
 # ── POST /auth/register is KAIHLE_ADMIN only (plan decision D7) ──────────────
