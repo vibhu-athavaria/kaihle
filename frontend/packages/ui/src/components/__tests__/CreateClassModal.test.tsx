@@ -1,0 +1,251 @@
+/**
+ * Unit tests for the shared CreateClassModal (ADR-004).
+ * Covers: no-curricula state, validation, curriculum hand-off to the caller, the
+ * grade-filtered student picker, submission payload, error messages and cancel.
+ */
+import "@testing-library/jest-dom";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  CreateClassModal,
+  type CreateClassModalProps,
+} from "../CreateClassModal";
+
+const STUDENTS = [
+  {
+    id: "s1",
+    first_name: "Aisha",
+    last_name: "Khan",
+    email: "aisha@school.edu",
+    username: null,
+    grade_level: 9,
+    class_count: 0,
+  },
+  {
+    id: "s2",
+    first_name: "Ben",
+    last_name: "Lee",
+    email: "ben@school.edu",
+    username: null,
+    grade_level: 9,
+    class_count: 2,
+  },
+  {
+    id: "s3",
+    first_name: "Chen",
+    last_name: "Wu",
+    email: "chen@school.edu",
+    username: null,
+    grade_level: 10,
+    class_count: 0,
+  },
+];
+
+function renderModal(overrides: Partial<CreateClassModalProps> = {}) {
+  const props: CreateClassModalProps = {
+    isOpen: true,
+    onClose: jest.fn(),
+    onCreated: jest.fn(),
+    curricula: [
+      { curriculum_id: "cur1", curriculum_name: "Cambridge" },
+      { curriculum_id: "cur2", curriculum_name: "IB" },
+    ],
+    curriculaLoading: false,
+    curriculumId: "cur1",
+    onCurriculumChange: jest.fn(),
+    grades: [
+      { id: "g9", name: "Grade 9", level: 9 },
+      { id: "g10", name: "Grade 10", level: 10 },
+    ],
+    gradesLoading: false,
+    subjects: [{ id: "sub1", name: "Mathematics" }],
+    teachers: [{ id: "t1", first_name: "Tara", last_name: "Ng" }],
+    teachersLoading: false,
+    students: STUDENTS,
+    studentsLoading: false,
+    onSubmit: jest.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+  render(<CreateClassModal {...props} />);
+  return props;
+}
+
+function fillRequiredFields() {
+  fireEvent.change(screen.getByLabelText(/class name/i), {
+    target: { value: "Maths 9B" },
+  });
+  fireEvent.change(screen.getByLabelText(/^grade/i), {
+    target: { value: "g9" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Mathematics" }));
+  fireEvent.change(screen.getByLabelText(/^teacher/i), {
+    target: { value: "t1" },
+  });
+  fireEvent.change(screen.getByLabelText(/academic year/i), {
+    target: { value: "2026-2027" },
+  });
+}
+
+describe("CreateClassModal", () => {
+  test("test_create_class_modal_when_school_has_no_curricula_then_explains_and_closes", () => {
+    const props = renderModal({ curricula: [] });
+
+    expect(
+      screen.getByText("No curricula assigned to this school yet."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  test("test_create_class_modal_when_empty_submit_then_shows_every_required_error", () => {
+    const props = renderModal({ curriculumId: "" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Class" }));
+
+    expect(screen.getByText("Class name is required")).toBeInTheDocument();
+    expect(screen.getByText("Curriculum is required")).toBeInTheDocument();
+    expect(screen.getByText("Grade is required")).toBeInTheDocument();
+    expect(screen.getByText("Subject is required")).toBeInTheDocument();
+    expect(screen.getByText("Teacher is required")).toBeInTheDocument();
+    expect(props.onSubmit).not.toHaveBeenCalled();
+  });
+
+  test("test_create_class_modal_when_academic_year_malformed_then_shows_format_error", () => {
+    const props = renderModal();
+    fillRequiredFields();
+    fireEvent.change(screen.getByLabelText(/academic year/i), {
+      target: { value: "2026" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /create class/i }));
+
+    expect(screen.getByText("Format: YYYY-YYYY")).toBeInTheDocument();
+    expect(props.onSubmit).not.toHaveBeenCalled();
+  });
+
+  test("test_create_class_modal_when_curriculum_changed_then_tells_caller", () => {
+    const props = renderModal();
+
+    fireEvent.change(screen.getByLabelText(/^curriculum/i), {
+      target: { value: "cur2" },
+    });
+
+    expect(props.onCurriculumChange).toHaveBeenCalledWith("cur2");
+  });
+
+  test("test_create_class_modal_when_grade_selected_then_lists_only_that_grades_students", () => {
+    renderModal();
+
+    fireEvent.change(screen.getByLabelText(/^grade/i), {
+      target: { value: "g9" },
+    });
+
+    expect(screen.getByText("Aisha Khan")).toBeInTheDocument();
+    expect(screen.getByText("Ben Lee")).toBeInTheDocument();
+    expect(screen.queryByText("Chen Wu")).not.toBeInTheDocument();
+    expect(screen.getByText("In another class")).toBeInTheDocument();
+  });
+
+  test("test_create_class_modal_when_search_typed_then_filters_students", () => {
+    renderModal();
+    fireEvent.change(screen.getByLabelText(/^grade/i), {
+      target: { value: "g9" },
+    });
+
+    fireEvent.change(screen.getByPlaceholderText("Search students…"), {
+      target: { value: "ben" },
+    });
+
+    expect(screen.getByText("Ben Lee")).toBeInTheDocument();
+    expect(screen.queryByText("Aisha Khan")).not.toBeInTheDocument();
+  });
+
+  test("test_create_class_modal_when_no_students_at_grade_then_shows_empty_state", () => {
+    renderModal({ students: [] });
+
+    fireEvent.change(screen.getByLabelText(/^grade/i), {
+      target: { value: "g9" },
+    });
+
+    expect(
+      screen.getByText("No students at this grade level yet."),
+    ).toBeInTheDocument();
+  });
+
+  test("test_create_class_modal_when_valid_with_all_students_selected_then_submits_and_closes", async () => {
+    const props = renderModal();
+    fillRequiredFields();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Select all 2 students" }),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create Class (2 students)" }),
+    );
+
+    await waitFor(() => expect(props.onCreated).toHaveBeenCalled());
+    expect(props.onSubmit).toHaveBeenCalledWith({
+      name: "Maths 9B",
+      subject_id: "sub1",
+      grade_id: "g9",
+      curriculum_id: "cur1",
+      teacher_id: "t1",
+      academic_year: "2026-2027",
+      student_ids: ["s1", "s2"],
+    });
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  test("test_create_class_modal_when_no_students_selected_then_omits_student_ids", async () => {
+    const props = renderModal();
+    fillRequiredFields();
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Class" }));
+
+    await waitFor(() => expect(props.onSubmit).toHaveBeenCalled());
+    expect(
+      (props.onSubmit as jest.Mock).mock.calls[0][0].student_ids,
+    ).toBeUndefined();
+  });
+
+  test("test_create_class_modal_when_duplicate_name_then_shows_duplicate_message", async () => {
+    const props = renderModal({
+      onSubmit: jest
+        .fn()
+        .mockRejectedValue(new Error("Request failed with status code 409")),
+    });
+    fillRequiredFields();
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Class" }));
+
+    expect(
+      await screen.findByText(
+        "A class with this name already exists for this school year.",
+      ),
+    ).toBeInTheDocument();
+    expect(props.onCreated).not.toHaveBeenCalled();
+  });
+
+  test("test_create_class_modal_when_other_error_then_shows_generic_message", async () => {
+    renderModal({
+      onSubmit: jest
+        .fn()
+        .mockRejectedValue(new Error("Request failed with status code 500")),
+    });
+    fillRequiredFields();
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Class" }));
+
+    expect(
+      await screen.findByText("Something went wrong. Please try again."),
+    ).toBeInTheDocument();
+  });
+
+  test("test_create_class_modal_when_cancelled_then_resets_curriculum_and_closes", () => {
+    const props = renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(props.onCurriculumChange).toHaveBeenCalledWith("");
+    expect(props.onClose).toHaveBeenCalled();
+  });
+});
