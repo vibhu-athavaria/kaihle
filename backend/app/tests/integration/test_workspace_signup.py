@@ -153,6 +153,35 @@ async def test_signup_workspace_when_valid_then_magic_link_scope_is_password_set
 
 
 @pytest.mark.asyncio
+async def test_signup_workspace_when_link_followed_then_verify_returns_owner_for_password_setup(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+    sent_emails: AsyncMock,
+) -> None:
+    body = _body(test_curriculum)
+    await client.post(SIGNUP_URL, json=body)
+    call = sent_emails.await_args
+    assert call is not None
+    verify_url = str(call.kwargs["ctx"]["verify_url"])
+    token = parse_qs(urlparse(verify_url).query)["token"][0]
+
+    response = await client.get("/api/v1/auth/magic-link/verify", params={"token": token})
+
+    # The emailed link opens the teacher app, which exchanges the token via the API.
+    assert verify_url.startswith(f"{settings.teacher_app_url}/verify?token=")
+    assert response.status_code == 200
+    data = response.json()
+    owner = await db_session.scalar(select(User).where(User.email == body["email"]))
+    assert owner is not None
+    assert decode_token(data["setup_token"])["scope"] == "password_setup"
+    assert data["user"]["id"] == str(owner.id)
+    assert data["user"]["role"] == UserRole.TEACHER
+    assert data["user"]["school_id"] == str(owner.school_id)
+
+
+@pytest.mark.asyncio
 async def test_signup_workspace_when_name_omitted_then_derived_from_owner(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -281,6 +310,42 @@ async def test_signup_workspace_when_concurrent_signup_takes_email_then_same_202
 
     assert response.status_code == 202
     assert "message" in response.json()
+
+
+# ── GET /auth/signup/curricula (public curriculum list for the signup form) ──
+
+SIGNUP_CURRICULA_URL = "/api/v1/auth/signup/curricula"
+
+
+@pytest.mark.asyncio
+async def test_signup_curricula_when_flag_on_then_lists_active_curricula_without_auth(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+) -> None:
+    retired = Curriculum(name=f"Retired {uuid.uuid4().hex[:8]}", code=f"old-{uuid.uuid4().hex[:6]}", is_active=False)
+    db_session.add(retired)
+    await db_session.commit()
+    retired_id = str(retired.id)
+
+    response = await client.get(SIGNUP_CURRICULA_URL)
+
+    assert response.status_code == 200
+    by_id = {c["id"]: c for c in response.json()}
+    assert by_id[str(test_curriculum.id)] == {
+        "id": str(test_curriculum.id),
+        "name": test_curriculum.name,
+        "code": test_curriculum.code,
+    }
+    assert retired_id not in by_id
+
+
+@pytest.mark.asyncio
+async def test_signup_curricula_when_flag_off_then_404(client: AsyncClient, test_curriculum: Curriculum) -> None:
+    response = await client.get(SIGNUP_CURRICULA_URL)
+
+    assert response.status_code == 404
 
 
 # ── Abuse guards: rate limits and CAPTCHA (plan slice S3c) ───────────────────

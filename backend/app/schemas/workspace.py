@@ -39,6 +39,14 @@ class WorkspaceSignupRequest(BaseModel):
         return value
 
 
+class SignupCurriculumOption(BaseModel):
+    """One choice in the signup form's curriculum list (GET /auth/signup/curricula)."""
+
+    id: uuid.UUID
+    name: str
+    code: str
+
+
 class WorkspaceSignupResponse(BaseModel):
     """Always the same body, whether or not the email was new, so signup cannot enumerate accounts."""
 

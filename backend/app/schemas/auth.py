@@ -79,11 +79,17 @@ class MagicLinkRequest(BaseModel):
 
 
 class MagicLinkVerifyResponse(BaseModel):
-    """Response from magic link verification — scoped token only."""
+    """Response from magic link verification.
+
+    `setup_token` is scoped to password setup only. `user` has the same shape as
+    LoginResponse.user, so the frontend can route to the right app's setup page; the
+    scoped token cannot call /users/me to find out.
+    """
 
     setup_token: str
     token_type: str = "bearer"
     requires_password_setup: bool = True
+    user: dict[str, Any]
 
 
 class SetPasswordRequest(BaseModel):

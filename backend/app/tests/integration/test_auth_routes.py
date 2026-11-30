@@ -241,6 +241,10 @@ async def test_magic_link_full_flow_send_verify_returns_setup_token(
     assert "setup_token" in data
     assert data["requires_password_setup"] is True
     assert data["token_type"] == "bearer"
+    # The scoped token cannot call /users/me, so the frontend routes by this user.
+    assert data["user"]["id"] == str(user.id)
+    assert data["user"]["role"] == user.role
+    assert data["user"]["school_id"] == (str(user.school_id) if user.school_id else None)
 
 
 @pytest.mark.asyncio

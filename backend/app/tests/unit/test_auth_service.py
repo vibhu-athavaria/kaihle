@@ -791,15 +791,15 @@ class TestChangePassword:
 
 
 # ==============================================================================
-# Tests for verify_magic_link_get_token()
+# Tests for verify_magic_link_for_setup()
 # ==============================================================================
 
 
 class TestVerifyMagicLinkGetToken:
-    """Tests for AuthService.verify_magic_link_get_token method."""
+    """Tests for AuthService.verify_magic_link_for_setup method."""
 
     @pytest.mark.asyncio
-    async def test_verify_magic_link_get_token_when_valid_token_then_returns_scoped_token(
+    async def test_verify_magic_link_for_setup_when_valid_token_then_returns_scoped_token(
         self, auth_service: AuthService, mock_db: MagicMock, sample_user: User
     ) -> None:
         """Test verifying valid magic link token returns scoped JWT for password setup."""
@@ -828,14 +828,17 @@ class TestVerifyMagicLinkGetToken:
             mock_db.get = AsyncMock(return_value=sample_user)
 
             # Act
-            result = await auth_service.verify_magic_link_get_token(token=valid_token)
+            result = await auth_service.verify_magic_link_for_setup(token=valid_token)
 
             # Assert
-            assert result == "scoped_jwt_token_123"
+            assert result.setup_token == "scoped_jwt_token_123"
+            assert result.user["id"] == str(sample_user.id)
+            assert result.user["role"] == sample_user.role
+            assert result.user["school_id"] == (str(sample_user.school_id) if sample_user.school_id else None)
             mock_db.flush.assert_called()
 
     @pytest.mark.asyncio
-    async def test_verify_magic_link_get_token_when_invalid_token_raises_error(
+    async def test_verify_magic_link_for_setup_when_invalid_token_raises_error(
         self, auth_service: AuthService, mock_db: MagicMock
     ) -> None:
         """Test that malformed token raises InvalidTokenError."""
@@ -845,10 +848,10 @@ class TestVerifyMagicLinkGetToken:
 
             # Act & Assert
             with pytest.raises(InvalidTokenError):
-                await auth_service.verify_magic_link_get_token(token="malformed_token")
+                await auth_service.verify_magic_link_for_setup(token="malformed_token")
 
     @pytest.mark.asyncio
-    async def test_verify_magic_link_get_token_when_wrong_token_type_raises_error(
+    async def test_verify_magic_link_for_setup_when_wrong_token_type_raises_error(
         self, auth_service: AuthService, mock_db: MagicMock, sample_user: User
     ) -> None:
         """Test that non-magic-link token raises InvalidTokenError."""
@@ -858,10 +861,10 @@ class TestVerifyMagicLinkGetToken:
 
             # Act & Assert
             with pytest.raises(InvalidTokenError, match="Not a magic link token"):
-                await auth_service.verify_magic_link_get_token(token="some_refresh_token")
+                await auth_service.verify_magic_link_for_setup(token="some_refresh_token")
 
     @pytest.mark.asyncio
-    async def test_verify_magic_link_get_token_when_token_already_used_raises_error(
+    async def test_verify_magic_link_for_setup_when_token_already_used_raises_error(
         self, auth_service: AuthService, mock_db: MagicMock, sample_user: User
     ) -> None:
         """Test that used token raises InvalidTokenError."""
@@ -877,10 +880,10 @@ class TestVerifyMagicLinkGetToken:
 
             # Act & Assert
             with pytest.raises(InvalidTokenError, match="Token invalid or already used"):
-                await auth_service.verify_magic_link_get_token(token="used_token")
+                await auth_service.verify_magic_link_for_setup(token="used_token")
 
     @pytest.mark.asyncio
-    async def test_verify_magic_link_get_token_when_token_expired_raises_error(
+    async def test_verify_magic_link_for_setup_when_token_expired_raises_error(
         self, auth_service: AuthService, mock_db: MagicMock, sample_user: User
     ) -> None:
         """Test that expired token raises InvalidTokenError."""
@@ -896,10 +899,10 @@ class TestVerifyMagicLinkGetToken:
 
             # Act & Assert
             with pytest.raises(InvalidTokenError, match="Token invalid or already used"):
-                await auth_service.verify_magic_link_get_token(token="expired_token")
+                await auth_service.verify_magic_link_for_setup(token="expired_token")
 
     @pytest.mark.asyncio
-    async def test_verify_magic_link_get_token_when_user_not_found_raises_error(
+    async def test_verify_magic_link_for_setup_when_user_not_found_raises_error(
         self, auth_service: AuthService, mock_db: MagicMock, sample_user: User
     ) -> None:
         """Test that user not found raises InvalidTokenError."""
@@ -926,7 +929,7 @@ class TestVerifyMagicLinkGetToken:
 
             # Act & Assert
             with pytest.raises(InvalidTokenError, match="User not found"):
-                await auth_service.verify_magic_link_get_token(token="valid_token")
+                await auth_service.verify_magic_link_for_setup(token="valid_token")
 
 
 # ==============================================================================

@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.deps import require_school_operator
 from app.models.school import School, SchoolCurriculum, SchoolType
 from app.models.user import TeacherProfile, User, UserRole
@@ -423,7 +424,7 @@ async def test_sign_up_workspace_when_email_taken_then_creates_and_sends_nothing
         patch("app.services.workspace_service.create_workspace", new=AsyncMock()) as create,
         patch("app.services.workspace_service.EmailService.send", new=AsyncMock()) as send,
     ):
-        await sign_up_workspace(mock_db, _signup(), "http://api")
+        await sign_up_workspace(mock_db, _signup())
 
     create.assert_not_awaited()
     send.assert_not_awaited()
@@ -439,7 +440,7 @@ async def test_sign_up_workspace_when_new_email_then_stores_token_and_sends_welc
         patch("app.services.workspace_service.store_magic_link_token", new=AsyncMock()) as store,
         patch("app.services.workspace_service.EmailService.send", new=AsyncMock()) as send,
     ):
-        await sign_up_workspace(mock_db, _signup(kind="family"), "http://api")
+        await sign_up_workspace(mock_db, _signup(kind="family"))
 
     store.assert_awaited_once()
     assert store.await_args is not None
@@ -450,7 +451,7 @@ async def test_sign_up_workspace_when_new_email_then_stores_token_and_sends_welc
     assert kwargs["to"] == "ana@example.com"
     assert kwargs["template"] == "workspace_welcome.html.jinja2"
     assert kwargs["ctx"]["kind"] == "family"
-    assert str(kwargs["ctx"]["verify_url"]).startswith("http://api/api/v1/auth/magic-link/verify?token=")
+    assert str(kwargs["ctx"]["verify_url"]).startswith(f"{settings.teacher_app_url}/verify?token=")
 
 
 @pytest.mark.asyncio
@@ -463,7 +464,7 @@ async def test_sign_up_workspace_when_email_send_fails_then_no_error_raised(mock
         patch("app.services.workspace_service.store_magic_link_token", new=AsyncMock()),
         patch("app.services.workspace_service.EmailService.send", new=AsyncMock(side_effect=RuntimeError("down"))),
     ):
-        await sign_up_workspace(mock_db, _signup(), "http://api")
+        await sign_up_workspace(mock_db, _signup())
 
 
 @pytest.mark.asyncio
@@ -475,7 +476,7 @@ async def test_sign_up_workspace_when_curriculum_invalid_then_error_propagates(m
         new=AsyncMock(side_effect=WorkspaceSignupError("Curriculum not available")),
     ):
         with pytest.raises(WorkspaceSignupError):
-            await sign_up_workspace(mock_db, _signup(), "http://api")
+            await sign_up_workspace(mock_db, _signup())
 
 
 # ── Student handles (decision D3) ────────────────────────────────────────────
