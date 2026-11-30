@@ -95,7 +95,7 @@ repos:
             PNPM=$(ls $HOME/.nvm/versions/node/*/bin/pnpm 2>/dev/null | head -1); [ -n "$PNPM" ] && export PATH="$(dirname $PNPM):$PATH"
             cd frontend
             failed=0
-            for app in parent student teacher @kaihle/school-admin @kaihle/kaihle-admin; do
+            for app in parent student teacher @kaihle/school-admin @kaihle/kaihle-admin @kaihle/api-client; do
               echo "\n=== jest: $app ==="
               pnpm --filter "$app" exec jest --passWithNoTests --verbose || { echo "FAILED: $app"; failed=1; }
             done

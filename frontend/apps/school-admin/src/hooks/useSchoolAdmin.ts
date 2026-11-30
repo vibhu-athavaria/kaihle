@@ -1,20 +1,27 @@
 // frontend/apps/school-admin/src/hooks/useSchoolAdmin.ts
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient, useAuthStore } from "@kaihle/auth";
-import { UserRole, type UserRole as UserRoleType } from "@kaihle/types";
+import type { UserRole as UserRoleType } from "@kaihle/types";
+
+// School-operation hooks moved to @kaihle/api-client so the teacher app can use them in a
+// workspace (ADR-004). Re-exported here so existing school-admin imports keep working.
+export {
+  useSchoolStudents,
+  useSchoolUsers,
+  useMySchoolCurricula,
+  useGrades,
+  useSubjects,
+  useCreateUser,
+  useCreateClass,
+  type SchoolUser as User,
+  type StudentListItem,
+  type Grade,
+  type Subject,
+  type SchoolCurriculumItem,
+  type UserDirectCreatePayload,
+} from "@kaihle/api-client";
 
 // ── types ────────────────────────────────────────────────────────────────────
-
-// Legacy types kept for backward compatibility with existing pages
-export interface User {
-  id: string;
-  email: string;
-  first_name: string;
-  last_name: string;
-  role: UserRoleType;
-  status: "ACTIVE" | "INVITED" | "INACTIVE";
-  grade_level?: number | null;
-}
 
 export interface Class {
   id: string;
@@ -81,38 +88,10 @@ export interface ClassSummary {
   diagnostic_status: "setup_needed" | "pending" | "has_data";
 }
 
-export interface StudentListItem {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  username: string | null;
-  is_active: boolean;
-  last_login_at: string | null;
-  worst_mastery: number | null;
-  class_count: number;
-  needs_work_class_count: number;
-  diagnostic_completed: boolean;
-  grade_level: number | null;
-  grade_name: string | null;
-}
-
 export interface Curriculum {
   id: string;
   name: string;
 }
-export interface Grade {
-  id: string;
-  name: string;
-  level: number;
-}
-
-export interface Subject {
-  id: string;
-  name: string;
-  code: string;
-}
-
 export interface AssessmentAttempt {
   id: string;
   assessment_name: string;
@@ -197,67 +176,6 @@ export function useSchoolClasses(showActive: boolean = true) {
             ? ("pending" as const)
             : ("has_data" as const),
       }));
-    },
-    enabled: !!schoolId,
-  });
-}
-
-export function useSchoolStudents(showInactive: boolean = false) {
-  const schoolId = useAuthStore((state) => state.user?.school_id);
-  return useQuery({
-    queryKey: ["school", "students-list", schoolId, showInactive],
-    queryFn: async () => {
-      const params = new URLSearchParams({ role: "STUDENT", page_size: "500" });
-      if (showInactive) params.set("is_active", "false");
-      const res = await apiClient.get(
-        `/api/v1/schools/${schoolId}/users?${params}`,
-      );
-      const raw = res.data?.users ?? res.data;
-      return raw as StudentListItem[];
-    },
-    enabled: !!schoolId,
-  });
-}
-
-export function useSchoolUsers(
-  role:
-    | typeof UserRole.TEACHER
-    | typeof UserRole.STUDENT
-    | typeof UserRole.PARENT,
-  showInactive: boolean = false,
-) {
-  const schoolId = useAuthStore((state) => state.user?.school_id);
-  return useQuery({
-    queryKey: ["school", "users", role, schoolId, showInactive],
-    queryFn: async () => {
-      const params = new URLSearchParams({ role, page_size: "500" });
-      if (showInactive) params.set("is_active", "false");
-      const res = await apiClient.get(
-        `/api/v1/schools/${schoolId}/users?${params}`,
-      );
-      const rawUsers = res.data?.users ?? res.data;
-
-      const users: User[] = (rawUsers || []).map(
-        (user: {
-          id: string;
-          email: string;
-          first_name: string;
-          last_name: string;
-          role: string;
-          is_active: boolean;
-          grade_level?: number | null;
-        }) => ({
-          id: user.id,
-          email: user.email,
-          first_name: user.first_name,
-          last_name: user.last_name,
-          role: user.role,
-          status: user.is_active ? ("ACTIVE" as const) : ("INACTIVE" as const),
-          grade_level: user.grade_level ?? null,
-        }),
-      );
-
-      return users;
     },
     enabled: !!schoolId,
   });
@@ -360,66 +278,12 @@ export function useStudentStudyPlans(studentId: string | undefined) {
   });
 }
 
-export interface SchoolCurriculumItem {
-  curriculum_id: string;
-  curriculum_name: string;
-  curriculum_code: string;
-  curriculum_description: string | null;
-  is_primary: boolean;
-  adopted_at: string;
-}
-
-export function useMySchoolCurricula() {
-  const schoolId = useAuthStore((state) => state.user?.school_id);
-  return useQuery({
-    queryKey: ["school", "curricula", schoolId],
-    queryFn: async () => {
-      const res = await apiClient.get(`/api/v1/schools/${schoolId}/curricula`);
-      return res.data as SchoolCurriculumItem[];
-    },
-    enabled: !!schoolId,
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
 export function useCurricula() {
   return useQuery({
     queryKey: ["curricula"],
     queryFn: async () => {
       const res = await apiClient.get("/api/v1/curricula");
       return res.data as Curriculum[];
-    },
-    staleTime: Infinity,
-  });
-}
-
-export function useGrades(curriculumId?: string) {
-  return useQuery({
-    queryKey: ["grades", curriculumId ?? "all"],
-    queryFn: async () => {
-      const url = curriculumId
-        ? `/api/v1/grades?curriculum_id=${curriculumId}`
-        : "/api/v1/grades";
-      const res = await apiClient.get(url);
-      return res.data as Grade[];
-    },
-    staleTime: Infinity,
-    // Only fire the curriculum-filtered query once a curriculum is actually selected.
-    // Without this guard the hook immediately fetches ALL grades on mount (curriculumId=undefined)
-    // and the curriculum-specific fetch fires correctly on selection anyway.
-    enabled: curriculumId ? !!curriculumId : true,
-  });
-}
-
-export function useSubjects(curriculumId?: string) {
-  return useQuery({
-    queryKey: ["subjects", curriculumId ?? "all"],
-    queryFn: async () => {
-      const url = curriculumId
-        ? `/api/v1/subjects?curriculum_id=${curriculumId}`
-        : "/api/v1/subjects";
-      const res = await apiClient.get(url);
-      return res.data as Subject[];
     },
     staleTime: Infinity,
   });
@@ -447,67 +311,6 @@ export function useInviteUser() {
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["school", "users"] }),
-  });
-}
-
-export interface UserDirectCreatePayload {
-  first_name: string;
-  last_name: string;
-  email?: string;
-  username?: string;
-  password: string;
-  role: "STUDENT" | "TEACHER" | "PARENT";
-  age?: number;
-  grade_id?: string;
-  class_ids?: string[];
-  student_ids?: string[];
-}
-
-export function useCreateUser() {
-  const schoolId = useAuthStore((state) => state.user?.school_id);
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (data: UserDirectCreatePayload) => {
-      if (!schoolId) throw new Error("No school_id for current user");
-      const res = await apiClient.post(
-        `/api/v1/schools/${schoolId}/users/create`,
-        data,
-      );
-      return res.data;
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["school", "users"] }),
-        queryClient.invalidateQueries({
-          queryKey: ["school", "students-list"],
-        }),
-      ]);
-    },
-  });
-}
-
-export function useCreateClass() {
-  const schoolId = useAuthStore((state) => state.user?.school_id);
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (data: {
-      name: string;
-      grade_id: string;
-      subject_id: string;
-      curriculum_id: string;
-      teacher_id: string;
-      academic_year: string;
-      student_ids?: string[];
-    }) => {
-      if (!schoolId) throw new Error("No school_id for current user");
-      const res = await apiClient.post(
-        `/api/v1/schools/${schoolId}/classes`,
-        data,
-      );
-      return res.data as { id: string; name: string; academic_year: string };
-    },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["school", "classes"] }),
   });
 }
 
