@@ -25,6 +25,9 @@ class WorkspaceSignupRequest(BaseModel):
     # Optional: lesson plans use it for local examples when present.
     city: str | None = Field(default=None, min_length=1, max_length=100)
     curriculum_id: uuid.UUID
+    # Single-use token from the Cloudflare Turnstile widget, verified server-side.
+    # Turnstile documents a maximum token length of 2048 characters.
+    captcha_token: str = Field(..., min_length=1, max_length=2048)
 
     @field_validator("timezone")
     @classmethod

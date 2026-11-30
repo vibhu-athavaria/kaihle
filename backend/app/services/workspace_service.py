@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import structlog
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +29,9 @@ from app.models.curriculum import Curriculum
 from app.models.school import School, SchoolCurriculum, SchoolType
 from app.models.user import TeacherProfile, User, UserRole
 from app.schemas.workspace import WorkspaceSignupRequest
+from app.services.captcha_service import verify_turnstile_token
 from app.services.email_service import EmailService
+from app.services.rate_limit_service import enforce_signup_rate_limits
 
 logger = structlog.get_logger()
 
@@ -248,6 +251,22 @@ async def create_workspace(db: AsyncSession, data: WorkspaceSignupRequest) -> tu
         email=mask_email(owner.email),
     )
     return school, owner
+
+
+async def guard_workspace_signup(redis: Redis, client_ip: str, data: WorkspaceSignupRequest) -> None:
+    """Abuse checks that must pass before sign_up_workspace touches the database.
+
+    Rate limits run first, so a flood is stopped without calling Cloudflare. Both run before
+    the duplicate-email check, so their answers are the same for new and registered emails.
+
+    Side effects: increments Redis counters; one HTTPS call to Turnstile.
+
+    Raises:
+        RateLimitExceededError, RateLimitUnavailableError: From enforce_signup_rate_limits.
+        CaptchaVerificationError, CaptchaUnavailableError: From verify_turnstile_token.
+    """
+    await enforce_signup_rate_limits(redis, client_ip, data.email)
+    await verify_turnstile_token(data.captcha_token, client_ip)
 
 
 async def sign_up_workspace(db: AsyncSession, data: WorkspaceSignupRequest, base_url: str) -> None:
