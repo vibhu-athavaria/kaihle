@@ -92,7 +92,8 @@ describe("CreateClassModal", () => {
     expect(
       screen.getByText("No curricula assigned to this school yet."),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    // The modal's own X button is also labelled "Close"; this is the text button in the body.
+    fireEvent.click(screen.getByText("Close", { selector: "button" }));
     expect(props.onClose).toHaveBeenCalled();
   });
 
