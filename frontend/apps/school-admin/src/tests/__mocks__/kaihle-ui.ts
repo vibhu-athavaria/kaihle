@@ -84,3 +84,6 @@ export const toast = {
   error: jest.fn(),
   info: jest.fn(),
 };
+
+// Shared school-operation modals (ADR-004). Recorded so container tests can assert props.
+export const CreateStudentModal = jest.fn(() => null);
