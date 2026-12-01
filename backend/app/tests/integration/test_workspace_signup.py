@@ -348,6 +348,42 @@ async def test_signup_curricula_when_flag_off_then_404(client: AsyncClient, test
     assert response.status_code == 404
 
 
+@pytest.mark.asyncio
+async def test_signup_curricula_when_ip_over_limit_then_429_with_retry_after(
+    client: AsyncClient,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "signup_curricula_rate_limit_per_ip", 2)
+
+    allowed = [await client.get(SIGNUP_CURRICULA_URL) for _ in range(2)]
+    blocked = await client.get(SIGNUP_CURRICULA_URL)
+
+    assert [r.status_code for r in allowed] == [200, 200]
+    assert blocked.status_code == 429
+    retry_after = int(blocked.headers["Retry-After"])
+    assert 0 < retry_after <= settings.signup_curricula_rate_limit_window_seconds
+
+
+@pytest.mark.asyncio
+async def test_signup_curricula_when_redis_unreachable_then_503(
+    client: AsyncClient,
+    test_curriculum: Curriculum,
+    signup_enabled: None,
+) -> None:
+    # Port 1 has nothing listening: a real connection failure, not a mock.
+    unreachable = Redis.from_url("redis://127.0.0.1:1/0", socket_connect_timeout=0.5)
+    app.state.redis = unreachable
+
+    try:
+        response = await client.get(SIGNUP_CURRICULA_URL)
+    finally:
+        await unreachable.aclose()
+
+    assert response.status_code == 503
+
+
 # ── Abuse guards: rate limits and CAPTCHA (plan slice S3c) ───────────────────
 
 
