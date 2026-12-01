@@ -22,6 +22,8 @@ export interface PasswordSetupFormProps {
   isLoading?: boolean;
   error?: string | null;
   logoLabel?: string;
+  /** Submit button colour classes, as on LoginForm (e.g. gold for Teacher). */
+  buttonClassName?: string;
 }
 
 export function PasswordSetupForm({
@@ -29,6 +31,7 @@ export function PasswordSetupForm({
   isLoading = false,
   error = null,
   logoLabel = "Kaihle",
+  buttonClassName = "bg-brand-primary hover:bg-brand-dark",
 }: PasswordSetupFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -182,7 +185,7 @@ export function PasswordSetupForm({
           <button
             type="submit"
             disabled={!isValid || isLoading}
-            className="w-full bg-brand-primary hover:bg-brand-dark disabled:opacity-50 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition-colors"
+            className={`w-full ${buttonClassName} disabled:opacity-50 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition-colors`}
           >
             {isLoading ? "Setting password…" : "Set password & continue"}
           </button>

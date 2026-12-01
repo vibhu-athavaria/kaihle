@@ -13,12 +13,15 @@ import {
   ForgotPasswordRoute,
   ImpersonateRoute,
   ImpersonationBar,
+  MagicLinkVerifyRoute,
+  PasswordSetupRoute,
   useAuth,
   useAuthStore,
 } from "@kaihle/auth";
 import { UserRole } from "@kaihle/types";
 import { LoginPage } from "./pages/LoginPage";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
+import { PasswordSetupPage } from "./pages/PasswordSetupPage";
 import { DashboardLayout, ErrorBoundary } from "@kaihle/ui";
 import { TeacherDashboard } from "./pages/dashboard/TeacherDashboard";
 import { TeacherSettingsPage } from "./pages/settings/TeacherSettingsPage";
@@ -172,13 +175,17 @@ function PrivateRouteWithPasswordCheck({
   children: React.ReactNode;
 }) {
   const mustChangePassword = useAuthStore((state) => state.mustChangePassword);
+  // PasswordSetupRoute sends a magic-link session (scope password_setup) to
+  // /teacher/setup-password before any other page (CONSTITUTION Rule 10).
   return (
     <PrivateRoute>
-      {mustChangePassword ? (
-        <Navigate to="/teacher/change-password" replace />
-      ) : (
-        children
-      )}
+      <PasswordSetupRoute>
+        {mustChangePassword ? (
+          <Navigate to="/teacher/change-password" replace />
+        ) : (
+          children
+        )}
+      </PasswordSetupRoute>
     </PrivateRoute>
   );
 }
@@ -193,6 +200,19 @@ export default function App() {
         <Route
           path="/impersonate"
           element={<ImpersonateRoute homePath="/teacher/dashboard" />}
+        />
+        {/* Magic-link landing (signup welcome email): verify, then set a password */}
+        <Route
+          path="/verify"
+          element={<MagicLinkVerifyRoute setupPath="/teacher/setup-password" />}
+        />
+        <Route
+          path="/teacher/setup-password"
+          element={
+            <PrivateRoute>
+              <PasswordSetupPage />
+            </PrivateRoute>
+          }
         />
         <Route
           path="/teacher/change-password"
