@@ -23,7 +23,8 @@ export interface StudentListItem {
   id: string;
   first_name: string;
   last_name: string;
-  email: string;
+  // Null for a username-only student (backend StudentListItem.email is optional).
+  email: string | null;
   username: string | null;
   is_active: boolean;
   last_login_at: string | null;
