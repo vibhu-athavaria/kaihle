@@ -32,13 +32,15 @@ export function MagicLinkVerifyRoute({ setupPath }: MagicLinkVerifyRouteProps) {
   const [error, setError] = useState<string | null>(null);
 
   const token = searchParams.get("token") ?? "";
-  // The token is single-use, so verification must fire exactly once even though
-  // React 18 StrictMode double-invokes effects in development.
-  const attempted = useRef(false);
+  // The token is single-use, so each token must be verified exactly once even though
+  // React 18 StrictMode double-invokes effects in development. Tracking the token (not
+  // a boolean) lets a second link opened in the same tab still be verified.
+  const attemptedToken = useRef<string | null>(null);
 
   useEffect(() => {
-    if (attempted.current) return;
-    attempted.current = true;
+    if (attemptedToken.current === token) return;
+    attemptedToken.current = token;
+    setError(null);
 
     if (!token) {
       setError("This link is missing its token.");
@@ -48,6 +50,8 @@ export function MagicLinkVerifyRoute({ setupPath }: MagicLinkVerifyRouteProps) {
     apiClient
       .get<MagicLinkVerifyResponse>("/api/v1/auth/magic-link/verify", {
         params: { token },
+        // A bad link must not sign out a session already open in this browser.
+        skipAuthRefresh: true,
       })
       .then(({ data }) => {
         setTokens(data.setup_token, null, data.user, false);

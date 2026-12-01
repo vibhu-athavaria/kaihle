@@ -1,6 +1,6 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import { MagicLinkVerifyRoute } from "../MagicLinkVerifyRoute";
 import { useAuthStore } from "../tokenStore";
 
@@ -34,6 +34,7 @@ const verifyResponse = {
 function renderAt(url: string, strict = false) {
   const tree = (
     <MemoryRouter initialEntries={[url]}>
+      <Link to="/verify?token=second-token">Open second link</Link>
       <Routes>
         <Route
           path="/verify"
@@ -64,6 +65,8 @@ describe("MagicLinkVerifyRoute", () => {
     expect(await screen.findByText("Setup password page")).toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledWith(VERIFY_URL, {
       params: { token: "abc123" },
+      // A bad link must not trigger the refresh-or-sign-out interceptor.
+      skipAuthRefresh: true,
     });
     const state = useAuthStore.getState();
     expect(state.accessToken).toBe("scoped-setup-token");
@@ -105,6 +108,23 @@ describe("MagicLinkVerifyRoute", () => {
     );
     // The token is single-use: a second call would fail and show the error page.
     expect(mockGet).toHaveBeenCalledTimes(1);
+  });
+
+  test("test_magic_link_verify_when_new_token_while_mounted_then_verifies_it", async () => {
+    mockGet
+      .mockRejectedValueOnce(new Error("401"))
+      .mockResolvedValueOnce(verifyResponse);
+    renderAt("/verify?token=used-token");
+    expect(await screen.findByText("Link no longer valid")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Open second link" }));
+
+    expect(await screen.findByText("Setup password page")).toBeInTheDocument();
+    expect(mockGet).toHaveBeenCalledTimes(2);
+    expect(mockGet).toHaveBeenLastCalledWith(VERIFY_URL, {
+      params: { token: "second-token" },
+      skipAuthRefresh: true,
+    });
   });
 
   test("test_magic_link_verify_when_pending_then_shows_status_spinner", () => {
