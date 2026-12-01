@@ -47,6 +47,16 @@ export {
   type CreateStudentPayload,
   type CreateStudentGradeOption,
 } from "./components/CreateStudentModal";
+export {
+  CreateClassModal,
+  type CreateClassModalProps,
+  type CreateClassPayload,
+  type CreateClassCurriculumOption,
+  type CreateClassGradeOption,
+  type CreateClassSubjectOption,
+  type CreateClassTeacherOption,
+  type CreateClassStudentOption,
+} from "./components/CreateClassModal";
 export { SlideOverPanel } from "./components/SlideOverPanel";
 export { GapMapCell, type GapMapCellProps } from "./components/GapMapCell";
 export {
