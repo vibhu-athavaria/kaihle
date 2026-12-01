@@ -41,6 +41,7 @@ import { CourseDetailPage } from "./pages/content-review/CourseDetailPage";
 import { ClassStudyPlanPage } from "./pages/classes/ClassStudyPlanPage";
 import { SubtopicContentBrowser } from "./pages/SubtopicContentBrowser";
 import { AssessmentPreviewPage } from "./pages/assessments/AssessmentPreviewPage";
+import { SignupPage } from "./pages/SignupPage";
 import { usePendingReviewCount } from "./hooks/usePendingReviewCount";
 
 // Plain function — no state, no effects, no React APIs
@@ -188,6 +189,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        {/* Public self-serve workspace signup (behind WORKSPACE_SIGNUP_ENABLED) */}
+        <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordRoute />} />
         <Route path="/reset-password" element={<ResetPasswordRoute />} />
         <Route

@@ -102,6 +102,8 @@ services:
       - "3001:3001"
     environment:
       VITE_API_URL: http://localhost:8000
+      # Cloudflare's public always-pass test site key; production sets its own.
+      VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
     depends_on:
       - backend
       - postgres
