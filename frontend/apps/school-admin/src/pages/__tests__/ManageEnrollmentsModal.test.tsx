@@ -1,9 +1,9 @@
 /**
  * Unit tests for ManageEnrollmentsModal.
- * Covers: grade-level filtering of available students.
+ * Covers: grade-level filtering of available students, and search with username-only students.
  */
 import "@testing-library/jest-dom";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ManageEnrollmentsModal } from "../ManageEnrollmentsModal";
 import {
   useClassStudents,
@@ -150,5 +150,38 @@ describe("ManageEnrollmentsModal — grade filter", () => {
 
     expect(screen.getByText("Alice Wong")).toBeInTheDocument();
     expect(screen.getByText("Bob Smith")).toBeInTheDocument();
+  });
+
+  test("test_manage_enrollments_modal_when_searching_with_username_only_student_then_matches_by_name", () => {
+    mockedUseSchoolStudents.mockReturnValue({
+      data: [
+        {
+          ...makeStudent({
+            id: "s1",
+            first_name: "Alice",
+            last_name: "Wong",
+            grade_level: 7,
+          }),
+          email: null,
+          username: "alice-k7m2",
+        },
+        makeStudent({
+          id: "s2",
+          first_name: "Bob",
+          last_name: "Smith",
+          grade_level: 7,
+        }),
+      ],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useSchoolStudents>);
+    renderModal(7);
+
+    // Previously threw on s.email.toLowerCase() for a student without an email.
+    fireEvent.change(screen.getByPlaceholderText("Search students…"), {
+      target: { value: "ali" },
+    });
+
+    expect(screen.getByText("Alice Wong")).toBeInTheDocument();
+    expect(screen.queryByText("Bob Smith")).not.toBeInTheDocument();
   });
 });

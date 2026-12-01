@@ -160,6 +160,27 @@ describe("CreateClassModal", () => {
     expect(screen.queryByText("Aisha Khan")).not.toBeInTheDocument();
   });
 
+  test("test_create_class_modal_when_student_has_no_email_then_shows_username_and_search_still_works", () => {
+    renderModal({
+      students: [
+        { ...STUDENTS[0], email: null, username: "aisha-k7m2" },
+        STUDENTS[1],
+      ],
+    });
+    fireEvent.change(screen.getByLabelText(/^grade/i), {
+      target: { value: "g9" },
+    });
+
+    expect(screen.getByText("aisha-k7m2")).toBeInTheDocument();
+    // Previously threw on s.email.toLowerCase() for a username-only student.
+    fireEvent.change(screen.getByPlaceholderText("Search students…"), {
+      target: { value: "aisha" },
+    });
+
+    expect(screen.getByText("Aisha Khan")).toBeInTheDocument();
+    expect(screen.queryByText("Ben Lee")).not.toBeInTheDocument();
+  });
+
   test("test_create_class_modal_when_no_students_at_grade_then_shows_empty_state", () => {
     renderModal({ students: [] });
 

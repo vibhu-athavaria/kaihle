@@ -41,7 +41,8 @@ export interface CreateClassStudentOption {
   id: string;
   first_name: string;
   last_name: string;
-  email: string;
+  /** Null for a username-only student (e.g. a workspace student, decision D3). */
+  email: string | null;
   username: string | null;
   grade_level: number | null;
   class_count: number;
@@ -179,7 +180,7 @@ export function CreateClassModal({
     return gradeStudents.filter(
       (s) =>
         `${s.first_name} ${s.last_name}`.toLowerCase().includes(q) ||
-        s.email.toLowerCase().includes(q),
+        (s.email ?? "").toLowerCase().includes(q),
     );
   }, [gradeStudents, studentSearch]);
 
@@ -558,7 +559,7 @@ export function CreateClassModal({
 
                   {filteredStudents.map((s) => {
                     const checked = selectedStudentIds.has(s.id);
-                    const inAnotherClass = (s.class_count ?? 0) > 0;
+                    const inAnotherClass = s.class_count > 0;
 
                     return (
                       <label
