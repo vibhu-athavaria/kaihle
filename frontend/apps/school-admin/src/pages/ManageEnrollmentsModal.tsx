@@ -66,7 +66,7 @@ export function ManageEnrollmentsModal({
     return availableStudents.filter(
       (s) =>
         `${s.first_name} ${s.last_name}`.toLowerCase().includes(q) ||
-        s.email.toLowerCase().includes(q),
+        (s.email ?? "").toLowerCase().includes(q),
     );
   }, [availableStudents, searchQuery]);
 
