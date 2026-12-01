@@ -18,6 +18,7 @@ logger = structlog.get_logger()
 
 SIGNUP_IP_KEY_PREFIX = "ratelimit:signup:ip:"
 SIGNUP_EMAIL_KEY_PREFIX = "ratelimit:signup:email:"
+SIGNUP_CURRICULA_IP_KEY_PREFIX = "ratelimit:signup:curricula:ip:"
 
 
 class RateLimitExceededError(Exception):
@@ -84,4 +85,21 @@ async def enforce_signup_rate_limits(redis: Redis, client_ip: str, email: str) -
         SIGNUP_EMAIL_KEY_PREFIX + hash_identifier(email),
         settings.signup_rate_limit_per_email,
         settings.signup_rate_limit_email_window_seconds,
+    )
+
+
+async def enforce_signup_curricula_rate_limit(redis: Redis, client_ip: str) -> None:
+    """Apply the per-IP limit on the public signup curriculum list.
+
+    The endpoint is unauthenticated and reads the database, so one client cannot call it
+    without bound. The limit is generous; a real visitor never reaches it.
+
+    Raises:
+        RateLimitExceededError, RateLimitUnavailableError: See hit_rate_limit.
+    """
+    await hit_rate_limit(
+        redis,
+        SIGNUP_CURRICULA_IP_KEY_PREFIX + hash_identifier(client_ip),
+        settings.signup_curricula_rate_limit_per_ip,
+        settings.signup_curricula_rate_limit_window_seconds,
     )

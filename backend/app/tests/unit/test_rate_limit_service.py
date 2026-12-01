@@ -7,10 +7,12 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.config import settings
 from app.services.rate_limit_service import (
+    SIGNUP_CURRICULA_IP_KEY_PREFIX,
     SIGNUP_EMAIL_KEY_PREFIX,
     SIGNUP_IP_KEY_PREFIX,
     RateLimitExceededError,
     RateLimitUnavailableError,
+    enforce_signup_curricula_rate_limit,
     enforce_signup_rate_limits,
     hash_identifier,
     hit_rate_limit,
@@ -101,3 +103,27 @@ async def test_enforce_signup_rate_limits_when_ip_over_limit_then_email_not_coun
         await enforce_signup_rate_limits(redis, "203.0.113.7", "ana@example.com")
 
     pipe.incr.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_enforce_signup_curricula_rate_limit_when_called_then_hashed_ip_key_and_configured_window() -> None:
+    redis, pipe = _redis([1, True, 60])
+
+    await enforce_signup_curricula_rate_limit(redis, "203.0.113.7")
+
+    pipe.incr.assert_called_once_with(SIGNUP_CURRICULA_IP_KEY_PREFIX + hash_identifier("203.0.113.7"))
+    pipe.expire.assert_called_once()
+    assert pipe.expire.call_args.args[1] == settings.signup_curricula_rate_limit_window_seconds
+
+
+@pytest.mark.asyncio
+async def test_enforce_signup_curricula_rate_limit_when_over_limit_then_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "signup_curricula_rate_limit_per_ip", 2)
+    redis, _ = _redis([3, False, 42])
+
+    with pytest.raises(RateLimitExceededError) as exc:
+        await enforce_signup_curricula_rate_limit(redis, "203.0.113.7")
+
+    assert exc.value.retry_after_seconds == 42

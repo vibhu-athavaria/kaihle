@@ -28,14 +28,19 @@ from app.schemas.auth import (
     SetPasswordRequest,
     TokenResponse,
 )
-from app.schemas.workspace import WorkspaceSignupRequest, WorkspaceSignupResponse
+from app.schemas.workspace import SignupCurriculumOption, WorkspaceSignupRequest, WorkspaceSignupResponse
 from app.services.auth_service import AuthService, SchoolNotFoundError
 from app.services.captcha_service import CaptchaUnavailableError, CaptchaVerificationError
-from app.services.rate_limit_service import RateLimitExceededError, RateLimitUnavailableError
+from app.services.rate_limit_service import (
+    RateLimitExceededError,
+    RateLimitUnavailableError,
+    enforce_signup_curricula_rate_limit,
+)
 from app.services.workspace_service import (
     WorkspaceRestrictionError,
     WorkspaceSignupError,
     guard_workspace_signup,
+    list_signup_curricula,
     sign_up_workspace,
 )
 
@@ -46,6 +51,7 @@ WORKSPACE_SIGNUP_MESSAGE = "If this email can be used, we have sent a link to se
 SIGNUP_RATE_LIMITED_MESSAGE = "Too many signup attempts. Please try again later."
 SIGNUP_CAPTCHA_FAILED_MESSAGE = "We could not verify that you are human. Please try again."
 SIGNUP_UNAVAILABLE_MESSAGE = "Signup is temporarily unavailable. Please try again shortly."
+TOO_MANY_REQUESTS_MESSAGE = "Too many requests. Please try again later."
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
@@ -79,6 +85,29 @@ async def register(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email or username already registered")
 
 
+@router.get("/signup/curricula", response_model=list[SignupCurriculumOption])
+async def signup_curricula(request: Request, db: AsyncSession = Depends(get_db)) -> list[SignupCurriculumOption]:
+    """Curricula a new workspace can choose. Public, so the signup page can list them before login.
+
+    Behind WORKSPACE_SIGNUP_ENABLED like the signup itself (404 when off). Rate limited per IP
+    (429); if Redis is down it fails closed (503), like the signup endpoint.
+    """
+    if not settings.workspace_signup_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    try:
+        await enforce_signup_curricula_rate_limit(request.app.state.redis, get_client_ip(request))
+    except RateLimitExceededError as e:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=TOO_MANY_REQUESTS_MESSAGE,
+            headers={"Retry-After": str(e.retry_after_seconds)},
+        )
+    except RateLimitUnavailableError:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=SIGNUP_UNAVAILABLE_MESSAGE)
+    curricula = await list_signup_curricula(db)
+    return [SignupCurriculumOption(id=c.id, name=c.name, code=c.code) for c in curricula]
+
+
 @router.post(
     "/signup/workspace",
     response_model=WorkspaceSignupResponse,
@@ -109,9 +138,8 @@ async def signup_workspace(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=SIGNUP_CAPTCHA_FAILED_MESSAGE)
     except (RateLimitUnavailableError, CaptchaUnavailableError):
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=SIGNUP_UNAVAILABLE_MESSAGE)
-    base_url = str(request.base_url).rstrip("/")
     try:
-        await sign_up_workspace(db, body, base_url)
+        await sign_up_workspace(db, body)
     except WorkspaceSignupError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except IntegrityError:
@@ -149,15 +177,10 @@ async def send_magic_link(
 
 @router.get("/magic-link/verify", response_model=MagicLinkVerifyResponse)
 async def verify_magic_link(token: str, db: AsyncSession = Depends(get_db)) -> MagicLinkVerifyResponse:
-    """Verify a magic link token and return a scoped JWT for password setup."""
+    """Verify a magic link token and return a scoped JWT for password setup, plus the user."""
     service = AuthService(db)
     try:
-        setup_token = await service.verify_magic_link_get_token(token)
-        return MagicLinkVerifyResponse(
-            setup_token=setup_token,
-            token_type="bearer",
-            requires_password_setup=True,
-        )
+        return await service.verify_magic_link_for_setup(token)
     except InvalidTokenError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     signup_rate_limit_ip_window_seconds: int = Field(default=3600, gt=0)
     signup_rate_limit_per_email: int = Field(default=3, gt=0)
     signup_rate_limit_email_window_seconds: int = Field(default=86400, gt=0)
+    # Per-IP limit on the public curriculum list the signup form loads (GET /auth/signup/curricula).
+    # Generous: a real visitor loads it once or twice; this only stops a script hammering the DB.
+    signup_curricula_rate_limit_per_ip: int = Field(default=60, gt=0)
+    signup_curricula_rate_limit_window_seconds: int = Field(default=60, gt=0)
     # Cloudflare Turnstile secret, checked server-side on every signup. Required whenever
     # WORKSPACE_SIGNUP_ENABLED is true (see _validate_workspace_signup).
     turnstile_secret_key: str = ""

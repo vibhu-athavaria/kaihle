@@ -14,7 +14,8 @@ Supported roles: STUDENT, TEACHER, SCHOOL_ADMIN, PARENT, KAIHLE_ADMIN.
 - School Admin invites Teachers and Parents via the same endpoint.
 - User is created with `is_active = TRUE` and a random unusable password hash.
 - A magic link email is sent. The link contains a JWT token (type: `magic_link`).
-- User clicks link → `GET /auth/magic-link/verify?token={token}` validates token, marks it used, returns a **new** magic-link JWT with `scope: "password_setup"`.
+- User clicks link → `GET /auth/magic-link/verify?token={token}` validates token, marks it used, returns a **new** magic-link JWT with `scope: "password_setup"` plus the `user` (same shape as the login response), so the frontend knows which app's setup page to open.
+- Known gap (2026-11-30): invite emails still link straight to the API endpoint, which returns JSON, and only the teacher app is getting a `/verify` route (workspaces slice S5b). The workspace welcome email already links to `{TEACHER_APP_URL}/verify?token=…`. Invites need the same per-role fix.
 - Frontend uses this JWT to call `POST /auth/set-password` to set a real password, receiving full-access JWT + refresh token.
 
 ### 2.2 Account creation – Direct (admin-set password)
@@ -51,10 +52,11 @@ Supported roles: STUDENT, TEACHER, SCHOOL_ADMIN, PARENT, KAIHLE_ADMIN.
 
 - Routes: `backend/app/api/v1/routes/auth.py`
   - `POST /auth/register` – KAIHLE_ADMIN only: create a user with any role in any school (inactive, no tokens).
-  - `POST /auth/signup/workspace` – public self-serve signup for a teacher or family workspace, behind `WORKSPACE_SIGNUP_ENABLED` (404 when off). Always 202 with the same body; emails a `password_setup` magic link. Guarded before any DB work by a Redis rate limit per IP and per email (429 with `Retry-After`) and a server-side Cloudflare Turnstile check of the body's `captcha_token` (400). Redis or Turnstile down: 503. See `rate_limit_service.py`, `captcha_service.py`, `core/client_ip.py`.
+  - `POST /auth/signup/workspace` – public self-serve signup for a teacher or family workspace, behind `WORKSPACE_SIGNUP_ENABLED` (404 when off). Always 202 with the same body; emails a `password_setup` magic link. Guarded before any DB work by a Redis rate limit per IP and per email (429 with `Retry-After`) and a server-side Cloudflare Turnstile check of the body's `captcha_token` (400). Redis or Turnstile down: 503. See `rate_limit_service.py`, `captcha_service.py`, `core/client_ip.py`. The emailed link is `{TEACHER_APP_URL}/verify?token=…`.
+  - `GET /auth/signup/curricula` – public list of active curricula (id, name, code) for the signup form, behind the same flag (404 when off). Rate limited per IP (`SIGNUP_CURRICULA_RATE_LIMIT_*`, default 60/min, 429 with `Retry-After`); fails closed with 503 if Redis is down.
   - `POST /auth/login` – email/password login.
   - `POST /auth/magic-link` – send magic link email.
-  - `GET /auth/magic-link/verify?token={token}` – validate magic link, return scoped JWT.
+  - `GET /auth/magic-link/verify?token={token}` – validate magic link, return scoped JWT and the user.
   - `POST /auth/set-password` – set password using magic-link scoped JWT.
   - `POST /auth/refresh` – refresh access token.
   - `POST /auth/forgot-password` – send password reset email.

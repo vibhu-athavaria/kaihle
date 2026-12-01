@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.logging import mask_email
 from app.core.security import create_magic_link_token, hash_password, hash_token, store_magic_link_token
 from app.models.curriculum import Curriculum
@@ -37,6 +38,9 @@ logger = structlog.get_logger()
 
 # Same lifetime as an invite link (UserService.invite_user).
 SIGNUP_LINK_EXPIRES_MINUTES = 72 * 60
+# Teacher-app route that exchanges the emailed token for a password-setup session. The link
+# points at the app, not the API: the API endpoint returns JSON, which a browser cannot use.
+SIGNUP_VERIFY_PATH = "/verify"
 
 _KIND_TO_TYPE: dict[str, SchoolType] = {
     "teacher": SchoolType.TEACHER_WORKSPACE,
@@ -269,7 +273,13 @@ async def guard_workspace_signup(redis: Redis, client_ip: str, data: WorkspaceSi
     await verify_turnstile_token(data.captcha_token, client_ip)
 
 
-async def sign_up_workspace(db: AsyncSession, data: WorkspaceSignupRequest, base_url: str) -> None:
+async def list_signup_curricula(db: AsyncSession) -> list[Curriculum]:
+    """Active curricula, by name, for the public signup form. Curricula are not tenant data."""
+    rows = await db.scalars(select(Curriculum).where(Curriculum.is_active.is_(True)).order_by(Curriculum.name))
+    return list(rows)
+
+
+async def sign_up_workspace(db: AsyncSession, data: WorkspaceSignupRequest) -> None:
     """Self-serve signup: create the workspace and email the owner a password-setup link.
 
     Side effects: DB writes (via create_workspace and the magic-link token) and one email.
@@ -288,7 +298,8 @@ async def sign_up_workspace(db: AsyncSession, data: WorkspaceSignupRequest, base
 
     token = create_magic_link_token(owner.id, expires_in_minutes=SIGNUP_LINK_EXPIRES_MINUTES)
     await store_magic_link_token(db, owner.id, hash_token(token), expires_minutes=SIGNUP_LINK_EXPIRES_MINUTES)
-    verify_url = f"{base_url}/api/v1/auth/magic-link/verify?token={token}"
+    # The owner is always a TEACHER, so the link goes to the teacher app.
+    verify_url = f"{settings.teacher_app_url}{SIGNUP_VERIFY_PATH}?token={token}"
     try:
         await EmailService().send(
             to=data.email,

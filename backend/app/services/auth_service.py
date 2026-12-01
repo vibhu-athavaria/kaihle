@@ -29,6 +29,7 @@ from app.models.user import AuthToken, AuthTokenType, User, UserRole
 from app.schemas.auth import (
     ImpersonationStartResponse,
     LoginResponse,
+    MagicLinkVerifyResponse,
     RegisterResponse,
     TokenResponse,
 )
@@ -246,11 +247,11 @@ class AuthService:
             },
         )
 
-    async def verify_magic_link_get_token(self, token: str) -> str:
+    async def verify_magic_link_for_setup(self, token: str) -> MagicLinkVerifyResponse:
         """
-        Validate magic link token, mark as used, return the SAME scoped JWT token.
-        This is used when the user clicks the magic link - we return the token
-        that already has scope: password_setup.
+        Validate magic link token, mark as used, and return a fresh scoped JWT
+        (scope: password_setup) plus the user it belongs to.
+        This is used when the user clicks the magic link.
         Raises InvalidTokenError if token is invalid, expired, or already used.
         """
         try:
@@ -289,7 +290,18 @@ class AuthService:
         # The original token from the URL is a one-time use token; this new JWT
         # is what the frontend receives to complete password setup.
         scoped_token = create_magic_link_token(user.id)
-        return scoped_token
+        return MagicLinkVerifyResponse(
+            setup_token=scoped_token,
+            user={
+                "id": str(user.id),
+                "email": user.email or "",
+                "username": user.username or "",
+                "first_name": user.first_name,
+                "role": user.role,
+                "school_id": str(user.school_id) if user.school_id else None,
+                "permissions": user.permissions,
+            },
+        )
 
     async def set_password_from_scoped_token(self, token_payload: dict[str, Any], new_password: str) -> LoginResponse:
         """
