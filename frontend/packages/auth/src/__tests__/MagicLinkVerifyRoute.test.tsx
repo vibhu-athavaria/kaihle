@@ -127,6 +127,30 @@ describe("MagicLinkVerifyRoute", () => {
     });
   });
 
+  test("test_magic_link_verify_when_superseded_request_settles_last_then_its_result_is_ignored", async () => {
+    let resolveFirst: (value: typeof verifyResponse) => void = () => {};
+    mockGet
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockRejectedValueOnce(new Error("401"));
+    renderAt("/verify?token=first-token");
+
+    fireEvent.click(screen.getByRole("link", { name: "Open second link" }));
+    expect(await screen.findByText("Link no longer valid")).toBeInTheDocument();
+
+    // The first link's response arrives after the second link's.
+    resolveFirst(verifyResponse);
+
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    expect(screen.getByText("Link no longer valid")).toBeInTheDocument();
+    expect(screen.queryByText("Setup password page")).not.toBeInTheDocument();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
   test("test_magic_link_verify_when_pending_then_shows_status_spinner", () => {
     mockGet.mockReturnValue(new Promise(() => {}));
 

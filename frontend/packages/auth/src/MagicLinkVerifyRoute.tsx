@@ -54,10 +54,13 @@ export function MagicLinkVerifyRoute({ setupPath }: MagicLinkVerifyRouteProps) {
         skipAuthRefresh: true,
       })
       .then(({ data }) => {
+        // A newer link was opened while this one was in flight: its result wins.
+        if (attemptedToken.current !== token) return;
         setTokens(data.setup_token, null, data.user, false);
         navigate(setupPath, { replace: true });
       })
       .catch(() => {
+        if (attemptedToken.current !== token) return;
         setError(
           "This link is invalid, has expired, or has already been used.",
         );
