@@ -3,6 +3,17 @@ import { useAuthStore } from "./tokenStore";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /**
+     * Return a 401 to the caller as-is: no refresh, no sign-out. For calls that trade a
+     * one-time token for a session (magic link, impersonation), where 401 means a bad
+     * link, not an expired session, and must not disturb whoever is signed in.
+     */
+    skipAuthRefresh?: boolean;
+  }
+}
+
 export const apiClient: AxiosInstance = axios.create({
   baseURL: BASE_URL,
   headers: { "Content-Type": "application/json" },
@@ -39,7 +50,11 @@ apiClient.interceptors.response.use(
       _retry?: boolean;
     };
 
-    if (error.response?.status !== 401 || originalRequest._retry) {
+    if (
+      error.response?.status !== 401 ||
+      originalRequest._retry ||
+      originalRequest.skipAuthRefresh
+    ) {
       return Promise.reject(error);
     }
 

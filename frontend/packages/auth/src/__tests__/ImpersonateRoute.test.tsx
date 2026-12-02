@@ -62,7 +62,12 @@ describe("ImpersonateRoute", () => {
     renderAt("/impersonate?token=good-token");
 
     expect(await screen.findByText("Student dashboard")).toBeInTheDocument();
-    expect(mockPost).toHaveBeenCalledWith(REDEEM_URL, { token: "good-token" });
+    expect(mockPost).toHaveBeenCalledWith(
+      REDEEM_URL,
+      { token: "good-token" },
+      // A bad link must not trigger the refresh-or-sign-out interceptor.
+      { skipAuthRefresh: true },
+    );
 
     const state = useAuthStore.getState();
     expect(state.accessToken).toBe("impersonated-access-token");

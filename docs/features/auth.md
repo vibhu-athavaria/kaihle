@@ -15,7 +15,7 @@ Supported roles: STUDENT, TEACHER, SCHOOL_ADMIN, PARENT, KAIHLE_ADMIN.
 - User is created with `is_active = TRUE` and a random unusable password hash.
 - A magic link email is sent. The link contains a JWT token (type: `magic_link`).
 - User clicks link → `GET /auth/magic-link/verify?token={token}` validates token, marks it used, returns a **new** magic-link JWT with `scope: "password_setup"` plus the `user` (same shape as the login response), so the frontend knows which app's setup page to open.
-- Known gap (2026-11-30): invite emails still link straight to the API endpoint, which returns JSON, and only the teacher app is getting a `/verify` route (workspaces slice S5b). The workspace welcome email already links to `{TEACHER_APP_URL}/verify?token=…`. Invites need the same per-role fix.
+- Known gap (2026-12-01): invite emails still link straight to the API endpoint, which returns JSON. Only the teacher app mounts the `/verify` route (`MagicLinkVerifyRoute`, workspaces slice S5b), and the workspace welcome email links to `{TEACHER_APP_URL}/verify?token=…`. Invites need each role's app to mount `/verify` and the invite email to link to it.
 - Frontend uses this JWT to call `POST /auth/set-password` to set a real password, receiving full-access JWT + refresh token.
 
 ### 2.2 Account creation – Direct (admin-set password)
@@ -28,7 +28,7 @@ Supported roles: STUDENT, TEACHER, SCHOOL_ADMIN, PARENT, KAIHLE_ADMIN.
 
 ### 2.3 Password setup (from magic link)
 
-1. User clicks magic link, receives scoped JWT.
+1. User clicks magic link and lands on the app's `/verify` route (`MagicLinkVerifyRoute`), which calls the verify endpoint once (the token is single-use), stores the scoped JWT with no refresh token, and opens `/{role}/setup-password`.
 2. Frontend posts new password to `POST /auth/set-password` with the scoped JWT.
 3. Backend validates token scope/type, hashes password, issues full-access JWT + refresh token.
 4. User is redirected to role-specific app.
@@ -74,7 +74,7 @@ Supported roles: STUDENT, TEACHER, SCHOOL_ADMIN, PARENT, KAIHLE_ADMIN.
     - `login(...)` – verify credentials, issue tokens.
     - `send_magic_link(...)` – generate and email magic link.
     - `verify_magic_link(...)` – validate magic link, issue full-access tokens.
-    - `verify_magic_link_get_token(...)` – validate magic link, return scoped JWT (for password setup).
+    - `verify_magic_link_for_setup(...)` – validate magic link, return scoped JWT and the user (for password setup).
     - `set_password_from_scoped_token(...)` – set password using magic-link JWT.
     - `refresh_access_token(...)` – rotate refresh token.
     - `reset_password(...)` – validate reset token, set new password, invalidate refresh tokens.
@@ -99,6 +99,7 @@ Invariants:
 
 - Shared auth package (`frontend/packages/auth`):
   - `PasswordSetupRoute` – validates `scope: "password_setup"` JWT, allows access to setup-password pages.
+  - `MagicLinkVerifyRoute` – the `/verify` landing page of a magic-link email; prop `setupPath` is the app's setup-password page. Mounted in the teacher app.
   - `ResetPasswordRoute` – validates password reset token, allows access to reset-password page.
   - `OnboardingRoute` – enforces learning profile completion before dashboard access.
   - `useAuth`, `tokenStore` – JWT storage, refresh, and role-based route guards.

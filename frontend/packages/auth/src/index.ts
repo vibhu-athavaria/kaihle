@@ -16,3 +16,7 @@ export {
   type ImpersonateRouteProps,
 } from "./ImpersonateRoute";
 export { ImpersonationBar } from "./ImpersonationBar";
+export {
+  MagicLinkVerifyRoute,
+  type MagicLinkVerifyRouteProps,
+} from "./MagicLinkVerifyRoute";

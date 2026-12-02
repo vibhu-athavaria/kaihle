@@ -87,3 +87,6 @@ export const ScoreRing = ({
 export { ClassGapMapTable } from "../../../../../packages/ui/src/components/ClassGapMapTable";
 export { GapMapLegend } from "../../../../../packages/ui/src/components/GapMapLegend";
 export { StudentGapMapTab } from "../../../../../packages/ui/src/components/StudentGapMapTab";
+
+// Props are asserted by the page tests; the form itself is tested in packages/ui.
+export const PasswordSetupForm = jest.fn(() => null);

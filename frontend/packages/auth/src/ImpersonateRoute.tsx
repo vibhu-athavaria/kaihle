@@ -40,7 +40,12 @@ export function ImpersonateRoute({ homePath }: ImpersonateRouteProps) {
     }
 
     apiClient
-      .post<LoginResponse>("/api/v1/auth/impersonate/redeem", { token })
+      .post<LoginResponse>(
+        "/api/v1/auth/impersonate/redeem",
+        { token },
+        // A bad link must not sign out a session already open in this browser.
+        { skipAuthRefresh: true },
+      )
       .then(({ data }) => {
         setTokens(
           data.access_token,
