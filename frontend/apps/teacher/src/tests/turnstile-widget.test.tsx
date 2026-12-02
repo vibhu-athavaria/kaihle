@@ -44,7 +44,18 @@ beforeEach(() => {
 
 afterEach(() => {
   delete window.turnstile;
+  document.head
+    .querySelectorAll("script[src*='turnstile']")
+    .forEach((script) => script.remove());
 });
+
+function turnstileScripts(): HTMLScriptElement[] {
+  return Array.from(
+    document.head.querySelectorAll<HTMLScriptElement>(
+      "script[src*='turnstile']",
+    ),
+  );
+}
 
 test("test_turnstile_widget_when_mounted_then_renders_with_site_key", async () => {
   await renderWidget();
@@ -93,4 +104,25 @@ test("test_turnstile_widget_when_unmounted_then_removes_widget", async () => {
   view.unmount();
 
   expect(turnstile.remove).toHaveBeenCalledWith("widget-1");
+});
+
+test("test_turnstile_widget_when_script_loads_without_api_then_next_mount_retries", async () => {
+  delete window.turnstile;
+  const first = await renderWidget();
+  await act(async () => {
+    turnstileScripts()[0].onload?.(new Event("load"));
+  });
+  expect(first.onError).toHaveBeenCalledTimes(1);
+  first.view.unmount();
+
+  const second = await renderWidget();
+  // A fresh script tag: the failed load was not cached.
+  expect(turnstileScripts()).toHaveLength(2);
+  window.turnstile = turnstile;
+  await act(async () => {
+    turnstileScripts()[1].onload?.(new Event("load"));
+  });
+
+  expect(turnstile.render).toHaveBeenCalledTimes(1);
+  expect(second.onError).not.toHaveBeenCalled();
 });

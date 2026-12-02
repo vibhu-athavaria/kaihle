@@ -32,12 +32,14 @@ function loadTurnstile(): Promise<TurnstileApi> {
       const script = document.createElement("script");
       script.src = SCRIPT_SRC;
       script.async = true;
-      script.onload = () =>
-        window.turnstile
-          ? resolve(window.turnstile)
-          : reject(new Error("Turnstile did not initialise"));
+      // Clear the cached promise on every failure so a later mount can try again.
+      script.onload = () => {
+        if (window.turnstile) return resolve(window.turnstile);
+        scriptPromise = null;
+        reject(new Error("Turnstile did not initialise"));
+      };
       script.onerror = () => {
-        scriptPromise = null; // let a later mount try again
+        scriptPromise = null;
         reject(new Error("Turnstile script failed to load"));
       };
       document.head.appendChild(script);
