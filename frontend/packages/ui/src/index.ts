@@ -46,6 +46,8 @@ export {
   type CreateStudentModalProps,
   type CreateStudentPayload,
   type CreateStudentGradeOption,
+  type CreatedStudent,
+  type CreateStudentModalVariant,
 } from "./components/CreateStudentModal";
 export {
   CreateClassModal,

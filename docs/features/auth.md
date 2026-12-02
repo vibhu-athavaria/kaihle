@@ -109,6 +109,7 @@ Invariants:
 
 - Role-specific apps:
   - Each app (`student`, `teacher`, `school-admin`, `kaihle-admin`) has login and password setup/reset routes.
+  - Teacher app `/signup` (`apps/teacher/src/pages/SignupPage.tsx`, public): workspace signup form for a teacher or family. Loads curricula from `GET /auth/signup/curricula` and posts to `POST /auth/signup/workspace` with a Cloudflare Turnstile token (`components/signup/TurnstileWidget.tsx`, site key `VITE_TURNSTILE_SITE_KEY`). Without a site key the page says sign-up is not available and makes no request; a 404 from the curricula call means the flag is off. The widget resets after every failed submit because Turnstile tokens are single-use.
   - After password setup or login, redirect to role-specific dashboard.
 
 ## 5. Tests
@@ -125,6 +126,7 @@ Invariants:
 
 ## 6. Implementation notes
 
+- 2026‑12‑02 – Teacher `/signup` page with Turnstile (workspaces S5c). Production needs `VITE_TURNSTILE_SITE_KEY` in the teacher app's build env before the flag is turned on; docker-compose defaults it to Cloudflare's always-pass test key.
 - 2026‑05‑07 – UPDATE: Aligned with actual implementation. Two account creation flows: invitation (magic link) and direct (admin-set password). Magic link verification returns a scoped JWT for password setup. Password reset invalidates refresh tokens.
 - 2026‑05‑07 – INITIAL DOCUMENT
   - Notes: Paths updated to match real modules (`auth_service.py`, `user_service.py`, `auth.py`, `users.py`).
