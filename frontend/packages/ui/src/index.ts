@@ -52,6 +52,7 @@ export {
 export {
   CreateClassModal,
   type CreateClassModalProps,
+  type CreateClassModalVariant,
   type CreateClassPayload,
   type CreateClassCurriculumOption,
   type CreateClassGradeOption,

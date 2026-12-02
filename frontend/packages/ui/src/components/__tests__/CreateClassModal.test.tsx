@@ -85,6 +85,29 @@ function fillRequiredFields() {
   });
 }
 
+/** A workspace owner's modal: no teacher list, the owner is always the class teacher. */
+function renderWorkspaceModal() {
+  const props: CreateClassModalProps = {
+    isOpen: true,
+    onClose: jest.fn(),
+    onCreated: jest.fn(),
+    curricula: [{ curriculum_id: "cur1", curriculum_name: "Cambridge" }],
+    curriculaLoading: false,
+    curriculumId: "cur1",
+    onCurriculumChange: jest.fn(),
+    grades: [{ id: "g9", name: "Grade 9", level: 9 }],
+    gradesLoading: false,
+    subjects: [{ id: "sub1", name: "Mathematics" }],
+    students: STUDENTS,
+    studentsLoading: false,
+    onSubmit: jest.fn().mockResolvedValue(undefined),
+    variant: "teacher",
+    ownerTeacherId: "owner-1",
+  };
+  render(<CreateClassModal {...props} />);
+  return props;
+}
+
 describe("CreateClassModal", () => {
   test("test_create_class_modal_when_school_has_no_curricula_then_explains_and_closes", () => {
     const props = renderModal({ curricula: [] });
@@ -269,5 +292,56 @@ describe("CreateClassModal", () => {
 
     expect(props.onCurriculumChange).toHaveBeenCalledWith("");
     expect(props.onClose).toHaveBeenCalled();
+  });
+
+  describe("teacher variant (workspace owner)", () => {
+    test("test_create_class_modal_when_teacher_variant_then_hides_teacher_picker", () => {
+      renderWorkspaceModal();
+
+      expect(screen.queryByLabelText(/^teacher/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/academic year/i)).toBeInTheDocument();
+    });
+
+    test("test_create_class_modal_when_teacher_variant_submitted_then_owner_is_class_teacher", async () => {
+      const props = renderWorkspaceModal();
+      fireEvent.change(screen.getByLabelText(/class name/i), {
+        target: { value: "Maths at home" },
+      });
+      fireEvent.change(screen.getByLabelText(/^grade/i), {
+        target: { value: "g9" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Mathematics" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Create Class" }));
+
+      await waitFor(() => expect(props.onCreated).toHaveBeenCalled());
+      expect(props.onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Maths at home",
+          teacher_id: "owner-1",
+        }),
+      );
+    });
+
+    test("test_create_class_modal_when_teacher_variant_then_actions_are_gold_not_green", () => {
+      renderWorkspaceModal();
+      fireEvent.click(screen.getByRole("button", { name: "Mathematics" }));
+
+      // The teacher role never uses green actions (DESIGN_SYSTEM §5).
+      const submit = screen.getByRole("button", { name: "Create Class" });
+      expect(submit).toHaveClass("bg-brand-gold");
+      const chip = screen.getByRole("button", { name: "Mathematics" });
+      expect(chip).toHaveClass("bg-brand-gold");
+      expect(chip).not.toHaveClass("bg-brand-primary");
+    });
+
+    test("test_create_class_modal_when_teacher_variant_empty_submit_then_no_teacher_error", () => {
+      renderWorkspaceModal();
+
+      fireEvent.click(screen.getByRole("button", { name: "Create Class" }));
+
+      expect(screen.getByText("Class name is required")).toBeInTheDocument();
+      expect(screen.queryByText("Teacher is required")).not.toBeInTheDocument();
+    });
   });
 });
