@@ -30,24 +30,34 @@ export interface CreatedStudent {
 
 export type CreateStudentModalVariant = "school-admin" | "teacher";
 
-export interface CreateStudentModalProps {
+interface CreateStudentModalBaseProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   grades: CreateStudentGradeOption[];
   /** True while the caller's create request is in flight. */
   isSubmitting: boolean;
-  /**
-   * Creates the student. Rejects with the API error on failure. The "teacher" variant
-   * needs the created student back to show the generated username.
-   */
-  onSubmit: (payload: CreateStudentPayload) => Promise<CreatedStudent | void>;
-  /**
-   * "teacher": a workspace owner in the teacher app. Gold actions (the teacher role
-   * never uses green), no username field (the backend generates one and rejects an
-   * owner-chosen one), and the login details are shown once after creation.
-   */
-  variant?: CreateStudentModalVariant;
 }
+
+/**
+ * onSubmit creates the student and rejects with the API error on failure.
+ *
+ * "teacher": a workspace owner in the teacher app. Gold actions (the teacher role
+ * never uses green), no username field (the backend generates one and rejects an
+ * owner-chosen one), and the login details are shown once after creation, so
+ * onSubmit must return the created student.
+ */
+type CreateStudentSubmit =
+  | {
+      variant?: "school-admin";
+      onSubmit: (payload: CreateStudentPayload) => Promise<void>;
+    }
+  | {
+      variant: "teacher";
+      onSubmit: (payload: CreateStudentPayload) => Promise<CreatedStudent>;
+    };
+
+export type CreateStudentModalProps = CreateStudentModalBaseProps &
+  CreateStudentSubmit;
 
 const VARIANT_STYLES: Record<
   CreateStudentModalVariant,
@@ -163,16 +173,11 @@ function PasswordStrengthBar({ password }: { password: string }) {
   );
 }
 
-export function CreateStudentModal({
-  open,
-  onOpenChange,
-  grades,
-  isSubmitting,
-  onSubmit,
-  variant = "school-admin",
-}: CreateStudentModalProps) {
-  const isTeacher = variant === "teacher";
-  const styles = VARIANT_STYLES[variant];
+export function CreateStudentModal(props: CreateStudentModalProps) {
+  const { open, onOpenChange, grades, isSubmitting } = props;
+  // Read through props (not destructured) so the variant narrows onSubmit's return type.
+  const isTeacher = props.variant === "teacher";
+  const styles = VARIANT_STYLES[props.variant ?? "school-admin"];
   const inputClass = `w-full px-3 py-2.5 border border-brand-border rounded-lg text-sm focus-visible:ring-2 ${styles.ring} focus-visible:ring-offset-2 outline-none`;
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -243,11 +248,22 @@ export function CreateStudentModal({
       if (!isTeacher && username.trim()) {
         payload.username = username.trim();
       }
-      const result = await onSubmit(payload);
-      toast.success(`Student ${firstName} ${lastName} created`);
-      if (isTeacher && result?.username) {
-        setCreated({ username: result.username, password });
-        return;
+      const name = `${firstName} ${lastName}`;
+      if (props.variant === "teacher") {
+        const result = await props.onSubmit(payload);
+        if (result.username) {
+          toast.success(`Student ${name} created`);
+          setCreated({ username: result.username, password });
+          return;
+        }
+        // The backend always generates a workspace username. If none came back, say so
+        // and close: the student exists, and leaving the form open invites a duplicate.
+        toast.error(
+          `Student ${name} was created, but their username was not returned. Contact support for their login details.`,
+        );
+      } else {
+        await props.onSubmit(payload);
+        toast.success(`Student ${name} created`);
       }
       reset();
       onOpenChange(false);
