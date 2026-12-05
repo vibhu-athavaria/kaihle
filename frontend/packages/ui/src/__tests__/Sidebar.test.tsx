@@ -19,6 +19,25 @@ describe("Sidebar", () => {
     expect(screen.queryByLabelText(/pending/)).not.toBeInTheDocument();
   });
 
+  it("test_Sidebar_when_teacher_variant_then_students_nav_item", () => {
+    render(<Sidebar variant="teacher" />);
+    expect(screen.getByRole("link", { name: "Students" })).toHaveAttribute(
+      "href",
+      "/teacher/students",
+    );
+  });
+
+  it("test_Sidebar_when_teacher_variant_and_child_noun_then_children_nav_item", () => {
+    render(<Sidebar variant="teacher" learnerNoun="child" />);
+    expect(screen.getByRole("link", { name: "Children" })).toHaveAttribute(
+      "href",
+      "/teacher/students",
+    );
+    expect(
+      screen.queryByRole("link", { name: "Students" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("test_Sidebar_when_admin_variant_then_renders_video_review_and_course_content_review_labels", () => {
     render(<Sidebar variant="admin" />);
     // Regression guard: these two nav items were both once labeled "Content Review",

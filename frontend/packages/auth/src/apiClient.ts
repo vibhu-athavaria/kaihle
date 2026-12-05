@@ -1,7 +1,8 @@
 import axios, { AxiosInstance, AxiosRequestConfig } from "axios";
+import { API_BASE_URL } from "./env";
 import { useAuthStore } from "./tokenStore";
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const BASE_URL = API_BASE_URL;
 
 declare module "axios" {
   interface AxiosRequestConfig {

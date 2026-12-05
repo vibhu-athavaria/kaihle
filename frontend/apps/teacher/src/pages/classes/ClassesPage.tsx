@@ -11,7 +11,7 @@ export function ClassesPage() {
   const schoolId = user?.school_id ?? null;
   const { data, isLoading } = useTeacherClasses(schoolId, true);
   // In a workspace the owner creates classes; in a school the school admin does.
-  const { isOwner } = useWorkspace();
+  const { isOwner, learnerNoun } = useWorkspace();
   const [createOpen, setCreateOpen] = useState(false);
 
   const createButton = (
@@ -77,6 +77,7 @@ export function ClassesPage() {
         <WorkspaceCreateClassModal
           isOpen={createOpen}
           onClose={() => setCreateOpen(false)}
+          learnerNoun={learnerNoun}
         />
       )}
     </div>

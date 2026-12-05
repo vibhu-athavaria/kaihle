@@ -38,11 +38,16 @@ beforeEach(() => jest.clearAllMocks());
 
 test("test_workspace_create_student_modal_when_rendered_then_uses_teacher_variant", () => {
   renderWithClient(
-    <WorkspaceCreateStudentModal open onOpenChange={jest.fn()} />,
+    <WorkspaceCreateStudentModal
+      open
+      onOpenChange={jest.fn()}
+      learnerNoun="student"
+    />,
   );
 
   expect(lastProps(studentModal)).toMatchObject({
     variant: "teacher",
+    learnerNoun: "student",
     open: true,
     grades: [{ id: "g6", name: "Grade 6", level: 6 }],
   });
@@ -51,7 +56,11 @@ test("test_workspace_create_student_modal_when_rendered_then_uses_teacher_varian
 test("test_workspace_create_student_modal_when_created_then_returns_username_and_refreshes_students", async () => {
   mockCreateUser.mockResolvedValue({ id: "u9", username: "aisha-k7m2" });
   const { invalidate } = renderWithClient(
-    <WorkspaceCreateStudentModal open onOpenChange={jest.fn()} />,
+    <WorkspaceCreateStudentModal
+      open
+      onOpenChange={jest.fn()}
+      learnerNoun="student"
+    />,
   );
 
   const result = await lastProps(studentModal).onSubmit({
@@ -66,7 +75,13 @@ test("test_workspace_create_student_modal_when_created_then_returns_username_and
 });
 
 test("test_workspace_create_class_modal_when_rendered_then_owner_is_class_teacher", () => {
-  renderWithClient(<WorkspaceCreateClassModal isOpen onClose={jest.fn()} />);
+  renderWithClient(
+    <WorkspaceCreateClassModal
+      isOpen
+      onClose={jest.fn()}
+      learnerNoun="student"
+    />,
+  );
 
   const props = lastProps(classModal);
   expect(props.variant).toBe("teacher");
@@ -77,10 +92,34 @@ test("test_workspace_create_class_modal_when_rendered_then_owner_is_class_teache
 
 test("test_workspace_create_class_modal_when_created_then_refreshes_teacher_queries", () => {
   const { invalidate } = renderWithClient(
-    <WorkspaceCreateClassModal isOpen onClose={jest.fn()} />,
+    <WorkspaceCreateClassModal
+      isOpen
+      onClose={jest.fn()}
+      learnerNoun="student"
+    />,
   );
 
   lastProps(classModal).onCreated();
 
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["teacher"] });
+});
+
+test("test_workspace_modals_when_family_workspace_then_pass_child_noun", () => {
+  renderWithClient(
+    <>
+      <WorkspaceCreateStudentModal
+        open
+        onOpenChange={jest.fn()}
+        learnerNoun="child"
+      />
+      <WorkspaceCreateClassModal
+        isOpen
+        onClose={jest.fn()}
+        learnerNoun="child"
+      />
+    </>,
+  );
+
+  expect(lastProps(studentModal).learnerNoun).toBe("child");
+  expect(lastProps(classModal).learnerNoun).toBe("child");
 });

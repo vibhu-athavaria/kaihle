@@ -13,7 +13,12 @@ import {
   type ReactNode,
 } from "react";
 import { Search } from "lucide-react";
-import { ACADEMIC_YEAR_REGEX, currentAcademicYear } from "@kaihle/types";
+import {
+  ACADEMIC_YEAR_REGEX,
+  currentAcademicYear,
+  getLearnerTerms,
+  type LearnerNoun,
+} from "@kaihle/types";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 
@@ -77,6 +82,8 @@ interface CreateClassModalBaseProps {
   studentsLoading: boolean;
   /** Creates the class. Rejects on failure; an Error whose message contains "409" means a duplicate name. */
   onSubmit: (payload: CreateClassPayload) => Promise<void>;
+  /** "child" in a family workspace; the default "student" everywhere else. */
+  learnerNoun?: LearnerNoun;
 }
 
 /** Who teaches the class: picked from a list (school), or always the owner (workspace). */
@@ -213,6 +220,7 @@ export function CreateClassModal(props: CreateClassModalProps) {
     onSubmit,
   } = props;
   const isTeacher = props.variant === "teacher";
+  const terms = getLearnerTerms(props.learnerNoun);
   const styles = VARIANT_STYLES[props.variant ?? "school-admin"];
 
   // Form fields
@@ -465,7 +473,7 @@ export function CreateClassModal(props: CreateClassModalProps) {
               error={errors.grade}
               fieldClass={styles.field}
               hintClass={styles.hint}
-              hint={gradeId ? "loads students below" : undefined}
+              hint={gradeId ? `loads ${terms.many} below` : undefined}
             >
               <option value="">
                 {!curriculumId
@@ -570,8 +578,8 @@ export function CreateClassModal(props: CreateClassModalProps) {
               <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-role-school-border">
                 <p className="text-xs font-bold text-role-school-muted uppercase tracking-wider">
                   {selectedGrade !== null
-                    ? `${selectedGrade.name} Students`
-                    : "Students"}
+                    ? `${selectedGrade.name} ${terms.Many}`
+                    : terms.Many}
                   {gradeStudents.length > 0 && (
                     <span className="ml-2 font-medium normal-case tracking-normal text-gray-400">
                       — {gradeStudents.length} available
@@ -596,7 +604,7 @@ export function CreateClassModal(props: CreateClassModalProps) {
                   />
                   <input
                     type="text"
-                    placeholder="Search students…"
+                    placeholder={`Search ${terms.many}…`}
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
                     className={`w-full pl-9 pr-4 py-2 rounded-lg border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 ${styles.field}`}
@@ -611,7 +619,7 @@ export function CreateClassModal(props: CreateClassModalProps) {
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleSelectAll}
-                      aria-label={`Select all ${filteredStudents.length} students`}
+                      aria-label={`Select all ${filteredStudents.length} ${terms.many}`}
                       className={`w-4 h-4 rounded border-brand-border ${styles.checkbox}`}
                     />
                     <span className="text-xs font-semibold text-brand-ink">
@@ -635,7 +643,7 @@ export function CreateClassModal(props: CreateClassModalProps) {
 
                   {!studentsLoading && gradeStudents.length === 0 && (
                     <p className="text-center py-6 text-xs text-brand-muted">
-                      No students at this grade level yet.
+                      No {terms.many} at this grade level yet.
                     </p>
                   )}
 
@@ -643,7 +651,7 @@ export function CreateClassModal(props: CreateClassModalProps) {
                     gradeStudents.length > 0 &&
                     filteredStudents.length === 0 && (
                       <p className="text-center py-4 text-xs text-brand-muted">
-                        No students match your search.
+                        No {terms.many} match your search.
                       </p>
                     )}
 

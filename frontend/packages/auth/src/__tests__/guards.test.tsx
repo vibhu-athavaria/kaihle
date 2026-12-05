@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PrivateRoute, RoleRoute, OnboardingRoute } from "../guards";
 import { useAuthStore, User } from "../tokenStore";
 import { apiClient } from "../apiClient";
@@ -15,8 +16,11 @@ jest.mock("../apiClient", () => ({
 const mockUser = (overrides?: Partial<User>): User => ({
   id: "user-123",
   email: "test@example.com",
+  username: "test.user",
+  first_name: "Test",
   role: "STUDENT",
   school_id: "school-456",
+  permissions: null,
   ...overrides,
 });
 
@@ -126,6 +130,16 @@ describe("RoleRoute", () => {
   });
 });
 
+// OnboardingRoute loads the onboarding status with React Query.
+function renderWithQueryClient(ui: React.ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
+
 describe("OnboardingRoute", () => {
   beforeEach(() => {
     useAuthStore.getState().clearTokens();
@@ -143,7 +157,7 @@ describe("OnboardingRoute", () => {
       },
     });
 
-    render(
+    renderWithQueryClient(
       <MemoryRouter initialEntries={["/dashboard"]}>
         <Routes>
           <Route path="/login" element={<div>Login Page</div>} />
@@ -180,7 +194,7 @@ describe("OnboardingRoute", () => {
       },
     });
 
-    render(
+    renderWithQueryClient(
       <MemoryRouter initialEntries={["/dashboard"]}>
         <Routes>
           <Route path="/login" element={<div>Login Page</div>} />
@@ -217,7 +231,7 @@ describe("OnboardingRoute", () => {
       },
     });
 
-    render(
+    renderWithQueryClient(
       <MemoryRouter initialEntries={["/dashboard"]}>
         <Routes>
           <Route path="/login" element={<div>Login Page</div>} />
@@ -249,7 +263,7 @@ describe("OnboardingRoute", () => {
       .getState()
       .setTokens("access", "refresh", mockUser({ role: "TEACHER" }));
 
-    render(
+    renderWithQueryClient(
       <MemoryRouter initialEntries={["/dashboard"]}>
         <Routes>
           <Route path="/login" element={<div>Login Page</div>} />
