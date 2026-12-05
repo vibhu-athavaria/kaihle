@@ -3,7 +3,10 @@ import {
   useTeacherStudents,
   TeacherStudent,
 } from "../hooks/useTeacherStudents";
+import { Plus } from "lucide-react";
 import { StudentListTable } from "../components/students/StudentListTable";
+import { WorkspaceCreateStudentModal } from "../components/workspace/WorkspaceCreateStudentModal";
+import { useWorkspace } from "../hooks/useWorkspace";
 import { useAuth } from "@kaihle/auth";
 
 export function MyStudentsPage() {
@@ -13,6 +16,9 @@ export function MyStudentsPage() {
     useTeacherStudents(schoolId);
 
   const [filterClassId, setFilterClassId] = useState<string | null>(null);
+  // In a workspace the owner adds students; in a school the school admin does.
+  const { isOwner } = useWorkspace();
+  const [addOpen, setAddOpen] = useState(false);
 
   const allClassIds = useMemo(() => {
     if (!teacherStudents) return [];
@@ -50,13 +56,27 @@ export function MyStudentsPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="font-display font-bold text-2xl text-brand-ink">
-          Students
-        </h1>
-        <p className="text-sm text-brand-muted">
-          View student roster across all your classes
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="font-display font-bold text-2xl text-brand-ink">
+            Students
+          </h1>
+          <p className="text-sm text-brand-muted">
+            {isOwner
+              ? "Students in your classes. A new student appears here once you add them to a class."
+              : "View student roster across all your classes"}
+          </p>
+        </div>
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            className="flex-shrink-0 inline-flex items-center gap-1.5 bg-brand-gold text-white rounded-full px-[18px] py-2 text-xs font-bold hover:bg-brand-gold-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:ring-offset-2"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Add student
+          </button>
+        )}
       </div>
 
       {allClassIds.length > 1 && (
@@ -93,6 +113,10 @@ export function MyStudentsPage() {
         students={filteredStudents}
         isLoading={studentsLoading}
       />
+
+      {isOwner && (
+        <WorkspaceCreateStudentModal open={addOpen} onOpenChange={setAddOpen} />
+      )}
     </div>
   );
 }
