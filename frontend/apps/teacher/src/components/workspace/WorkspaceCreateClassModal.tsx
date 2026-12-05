@@ -9,10 +9,12 @@ import {
   useSchoolStudents,
   useSubjects,
 } from "@kaihle/api-client";
+import type { LearnerNoun } from "@kaihle/types";
 
 interface WorkspaceCreateClassModalProps {
   isOpen: boolean;
   onClose: () => void;
+  learnerNoun: LearnerNoun;
 }
 
 // Supplies the workspace's data to the shared modal in @kaihle/ui (ADR-004). The owner is
@@ -21,6 +23,7 @@ interface WorkspaceCreateClassModalProps {
 export function WorkspaceCreateClassModal({
   isOpen,
   onClose,
+  learnerNoun,
 }: WorkspaceCreateClassModalProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -39,6 +42,7 @@ export function WorkspaceCreateClassModal({
     <CreateClassModal
       variant="teacher"
       ownerTeacherId={user?.id ?? ""}
+      learnerNoun={learnerNoun}
       isOpen={isOpen}
       onClose={onClose}
       onCreated={() => {
