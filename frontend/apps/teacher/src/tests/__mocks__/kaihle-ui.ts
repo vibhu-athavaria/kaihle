@@ -90,3 +90,7 @@ export { StudentGapMapTab } from "../../../../../packages/ui/src/components/Stud
 
 // Props are asserted by the page tests; the form itself is tested in packages/ui.
 export const PasswordSetupForm = jest.fn(() => null);
+
+// Props are asserted by the workspace container tests; the modals are tested in packages/ui.
+export const CreateStudentModal = jest.fn(() => null);
+export const CreateClassModal = jest.fn(() => null);
