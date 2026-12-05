@@ -1,7 +1,8 @@
 /**
  * Unit tests for the shared CreateStudentModal (ADR-004).
  * Covers: rendering, validation, grade selection, password strength,
- * successful submission, error handling, and cancel/reset behaviour.
+ * successful submission, error handling, cancel/reset behaviour, and the
+ * workspace (teacher) variant.
  * Moved from apps/school-admin; the hooks the app used are now props.
  */
 import "@testing-library/jest-dom";
@@ -30,15 +31,13 @@ function renderModal({
   variant?: "school-admin" | "teacher";
 } = {}) {
   const onOpenChange = jest.fn();
+  const common = { open, onOpenChange, grades: GRADES, isSubmitting, onSubmit };
   const utils = render(
-    <CreateStudentModal
-      open={open}
-      onOpenChange={onOpenChange}
-      grades={GRADES}
-      isSubmitting={isSubmitting}
-      onSubmit={onSubmit}
-      variant={variant}
-    />,
+    variant === "teacher" ? (
+      <CreateStudentModal {...common} variant="teacher" />
+    ) : (
+      <CreateStudentModal {...common} variant={variant} />
+    ),
   );
   return { ...utils, onOpenChange, onSubmit };
 }
@@ -273,6 +272,46 @@ describe("CreateStudentModal", () => {
           grade_id: "g1",
         }),
       );
+    });
+
+    test("test_create_student_modal_when_teacher_variant_with_email_then_submits_lowercased_email", async () => {
+      const { onSubmit } = renderModal({
+        variant: "teacher",
+        onSubmit: jest.fn().mockResolvedValue({ username: "aisha-k7m2" }),
+      });
+      fillWorkspaceStudent();
+      fireEvent.change(screen.getByPlaceholderText("aisha@school.edu"), {
+        target: { value: "Aisha@Example.com" },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /create student/i }));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ email: "aisha@example.com" }),
+        ),
+      );
+      expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("username");
+    });
+
+    test("test_create_student_modal_when_teacher_variant_created_without_username_then_errors_and_closes", async () => {
+      const { onOpenChange } = renderModal({
+        variant: "teacher",
+        onSubmit: jest.fn().mockResolvedValue({ username: null }),
+      });
+      fillWorkspaceStudent();
+
+      fireEvent.click(screen.getByRole("button", { name: /create student/i }));
+
+      // The student exists, so the form closes instead of inviting a duplicate.
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining("username was not returned"),
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole("button", { name: "Done" }),
+      ).not.toBeInTheDocument();
     });
 
     test("test_create_student_modal_when_teacher_variant_created_then_shows_login_details_once", async () => {
