@@ -1,17 +1,38 @@
+import { useState } from "react";
+import { Plus } from "lucide-react";
 import { useAuth } from "@kaihle/auth";
 import { useTeacherClasses } from "../../hooks/useTeacherClasses";
+import { useWorkspace } from "../../hooks/useWorkspace";
+import { WorkspaceCreateClassModal } from "../../components/workspace/WorkspaceCreateClassModal";
 import { ClassCard, ClassCardSkeleton } from "../dashboard/ClassCard";
 
 export function ClassesPage() {
   const { user } = useAuth();
   const schoolId = user?.school_id ?? null;
   const { data, isLoading } = useTeacherClasses(schoolId, true);
+  // In a workspace the owner creates classes; in a school the school admin does.
+  const { isOwner } = useWorkspace();
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const createButton = (
+    <button
+      type="button"
+      onClick={() => setCreateOpen(true)}
+      className="flex-shrink-0 inline-flex items-center gap-1.5 bg-brand-gold text-white rounded-full px-[18px] py-2 text-xs font-bold hover:bg-brand-gold-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:ring-offset-2"
+    >
+      <Plus className="w-4 h-4" aria-hidden="true" />
+      Create class
+    </button>
+  );
 
   return (
     <div className="p-6">
-      <h1 className="font-display font-bold text-2xl text-brand-ink mb-6">
-        Classes
-      </h1>
+      <div className="flex items-center justify-between gap-4 mb-6">
+        <h1 className="font-display font-bold text-2xl text-brand-ink">
+          Classes
+        </h1>
+        {isOwner && data && data.length > 0 && createButton}
+      </div>
 
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -28,8 +49,13 @@ export function ClassesPage() {
             No classes yet
           </h3>
           <p className="text-sm text-brand-muted">
-            Classes will appear here once your school admin creates them.
+            {isOwner
+              ? "Create your first class to start setting assessments."
+              : "Classes will appear here once your school admin creates them."}
           </p>
+          {isOwner && (
+            <div className="mt-6 flex justify-center">{createButton}</div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -45,6 +71,13 @@ export function ClassesPage() {
             />
           ))}
         </div>
+      )}
+
+      {isOwner && (
+        <WorkspaceCreateClassModal
+          isOpen={createOpen}
+          onClose={() => setCreateOpen(false)}
+        />
       )}
     </div>
   );

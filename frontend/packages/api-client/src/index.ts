@@ -18,5 +18,6 @@ export {
   type Subject,
   type SchoolCurriculumItem,
   type UserDirectCreatePayload,
+  type CreatedUser,
   type CreateClassPayload,
 } from "./schoolOperations";

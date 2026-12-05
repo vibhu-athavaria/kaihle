@@ -1,6 +1,8 @@
 // Shared create-class form (ADR-004). Presentational: the caller supplies every list and the
 // submit function, so this package stays free of data hooks. Grades and subjects depend on
 // the chosen curriculum, so the caller owns `curriculumId` and refetches when it changes.
+// variant="teacher" is the workspace owner in the teacher app: gold accents and no teacher
+// picker, because the owner is the only teacher a workspace can have.
 import {
   useState,
   useMemo,
@@ -58,7 +60,7 @@ export interface CreateClassPayload {
   student_ids?: string[];
 }
 
-export interface CreateClassModalProps {
+interface CreateClassModalBaseProps {
   isOpen: boolean;
   onClose: () => void;
   onCreated: () => void;
@@ -71,13 +73,76 @@ export interface CreateClassModalProps {
   grades: CreateClassGradeOption[] | undefined;
   gradesLoading: boolean;
   subjects: CreateClassSubjectOption[] | undefined;
-  teachers: CreateClassTeacherOption[] | undefined;
-  teachersLoading: boolean;
   students: CreateClassStudentOption[] | undefined;
   studentsLoading: boolean;
   /** Creates the class. Rejects on failure; an Error whose message contains "409" means a duplicate name. */
   onSubmit: (payload: CreateClassPayload) => Promise<void>;
 }
+
+/** Who teaches the class: picked from a list (school), or always the owner (workspace). */
+type CreateClassTeacherChoice =
+  | {
+      variant?: "school-admin";
+      teachers: CreateClassTeacherOption[] | undefined;
+      teachersLoading: boolean;
+      ownerTeacherId?: never;
+    }
+  | {
+      variant: "teacher";
+      /** The workspace owner's user id; sent as `teacher_id`. */
+      ownerTeacherId: string;
+      teachers?: never;
+      teachersLoading?: never;
+    };
+
+export type CreateClassModalProps = CreateClassModalBaseProps &
+  CreateClassTeacherChoice;
+
+export type CreateClassModalVariant = "school-admin" | "teacher";
+
+// Teacher role: gold actions, never green (DESIGN_SYSTEM §5).
+const VARIANT_STYLES: Record<
+  CreateClassModalVariant,
+  {
+    field: string;
+    ring: string;
+    chipSelected: string;
+    chipIdle: string;
+    rowChecked: string;
+    rowIdle: string;
+    checkbox: string;
+    accentText: string;
+    hint: string;
+    submit: string;
+  }
+> = {
+  "school-admin": {
+    field: "focus:ring-brand-primary/30 focus:border-brand-primary",
+    ring: "focus-visible:ring-brand-primary",
+    chipSelected: "bg-brand-primary text-white",
+    chipIdle:
+      "border border-role-school-border text-brand-body hover:border-brand-primary hover:text-brand-primary",
+    rowChecked: "bg-brand-green-light border-brand-primary",
+    rowIdle: "border-role-school-border hover:border-brand-primary/50",
+    checkbox: "text-brand-primary focus:ring-brand-primary",
+    accentText: "text-brand-primary",
+    hint: "text-brand-primary bg-brand-green-light",
+    submit: "",
+  },
+  teacher: {
+    field: "focus:ring-brand-gold/30 focus:border-brand-gold",
+    ring: "focus-visible:ring-brand-gold",
+    chipSelected: "bg-brand-gold text-white",
+    chipIdle:
+      "border border-brand-border text-brand-body hover:border-brand-gold hover:text-brand-gold-dark",
+    rowChecked: "bg-brand-gold-light border-brand-gold",
+    rowIdle: "border-brand-border hover:border-brand-gold/50",
+    checkbox: "text-brand-gold focus:ring-brand-gold",
+    accentText: "text-brand-gold-dark",
+    hint: "text-brand-gold-dark bg-brand-gold-light",
+    submit: "bg-brand-gold hover:bg-brand-gold-dark",
+  },
+};
 
 function SelectField({
   id,
@@ -88,6 +153,8 @@ function SelectField({
   children,
   error,
   hint,
+  fieldClass,
+  hintClass,
 }: {
   id: string;
   label: string;
@@ -97,6 +164,8 @@ function SelectField({
   children: ReactNode;
   error?: string;
   hint?: string;
+  fieldClass: string;
+  hintClass: string;
 }) {
   return (
     <div>
@@ -106,7 +175,9 @@ function SelectField({
       >
         {label}
         {hint && (
-          <span className="ml-2 text-[10px] font-medium normal-case tracking-normal text-brand-primary bg-brand-green-light px-1.5 py-0.5 rounded-full">
+          <span
+            className={`ml-2 text-[10px] font-medium normal-case tracking-normal px-1.5 py-0.5 rounded-full ${hintClass}`}
+          >
             {hint}
           </span>
         )}
@@ -116,7 +187,7 @@ function SelectField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="w-full px-4 py-2.5 rounded-xl border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary disabled:opacity-60"
+        className={`w-full px-4 py-2.5 rounded-xl border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 ${fieldClass} disabled:opacity-60`}
       >
         {children}
       </select>
@@ -125,28 +196,32 @@ function SelectField({
   );
 }
 
-export function CreateClassModal({
-  isOpen,
-  onClose,
-  onCreated,
-  curricula: subscribedCurricula,
-  curriculaLoading,
-  curriculumId,
-  onCurriculumChange,
-  grades,
-  gradesLoading,
-  subjects: allSubjects,
-  teachers,
-  teachersLoading,
-  students: allStudents,
-  studentsLoading,
-  onSubmit,
-}: CreateClassModalProps) {
+export function CreateClassModal(props: CreateClassModalProps) {
+  const {
+    isOpen,
+    onClose,
+    onCreated,
+    curricula: subscribedCurricula,
+    curriculaLoading,
+    curriculumId,
+    onCurriculumChange,
+    grades,
+    gradesLoading,
+    subjects: allSubjects,
+    students: allStudents,
+    studentsLoading,
+    onSubmit,
+  } = props;
+  const isTeacher = props.variant === "teacher";
+  const styles = VARIANT_STYLES[props.variant ?? "school-admin"];
+
   // Form fields
   const [name, setName] = useState("");
   const [gradeId, setGradeId] = useState("");
   const [subjectId, setSubjectId] = useState("");
+  // Picked from the list in a school; ignored in a workspace (see classTeacherId).
   const [teacherId, setTeacherId] = useState("");
+  const classTeacherId = isTeacher ? props.ownerTeacherId : teacherId;
   const [academicYear, setAcademicYear] = useState(currentAcademicYear);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -249,10 +324,15 @@ export function CreateClassModal({
     if (!gradeId) errs.grade = "Grade is required";
     if (!curriculumId) errs.curriculum = "Curriculum is required";
     if (!subjectId) errs.subject = "Subject is required";
-    if (!teacherId) errs.teacher = "Teacher is required";
+    if (!classTeacherId) errs.teacher = "Teacher is required";
     if (!ACADEMIC_YEAR_REGEX.test(academicYear))
       errs.academicYear = "Format: YYYY-YYYY";
     setErrors(errs);
+    // A workspace owner has no teacher field to show the error under. The owner id is
+    // only empty while the signed-in user is still loading.
+    if (isTeacher && errs.teacher) {
+      setSubmitError("Your account is still loading. Try again in a moment.");
+    }
     return Object.keys(errs).length === 0;
   }
 
@@ -267,7 +347,7 @@ export function CreateClassModal({
         subject_id: subjectId,
         grade_id: gradeId,
         curriculum_id: curriculumId,
-        teacher_id: teacherId,
+        teacher_id: classTeacherId,
         academic_year: academicYear,
         student_ids:
           selectedStudentIds.size > 0
@@ -337,7 +417,7 @@ export function CreateClassModal({
                 value={name}
                 onChange={(e) => setName(e.target.value.slice(0, 100))}
                 placeholder="e.g. Maths 9B"
-                className="w-full px-4 py-2.5 rounded-xl border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary"
+                className={`w-full px-4 py-2.5 rounded-xl border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 ${styles.field}`}
               />
               {errors.name && (
                 <p className="mt-1 text-xs text-brand-red">{errors.name}</p>
@@ -356,6 +436,8 @@ export function CreateClassModal({
               }}
               disabled={curriculaLoading}
               error={errors.curriculum}
+              fieldClass={styles.field}
+              hintClass={styles.hint}
             >
               <option value="">
                 {curriculaLoading ? "Loading…" : "Select curriculum"}
@@ -381,6 +463,8 @@ export function CreateClassModal({
               }}
               disabled={!curriculumId || gradesLoading}
               error={errors.grade}
+              fieldClass={styles.field}
+              hintClass={styles.hint}
               hint={gradeId ? "loads students below" : undefined}
             >
               <option value="">
@@ -409,10 +493,10 @@ export function CreateClassModal({
                     onClick={() => setSubjectId(s.id)}
                     className={[
                       "px-3 py-1.5 rounded-full text-xs font-semibold font-sans transition-all",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2",
+                      `focus-visible:outline-none focus-visible:ring-2 ${styles.ring} focus-visible:ring-offset-2`,
                       subjectId === s.id
-                        ? "bg-brand-primary text-white"
-                        : "border border-role-school-border text-brand-body hover:border-brand-primary hover:text-brand-primary",
+                        ? styles.chipSelected
+                        : styles.chipIdle,
                     ].join(" ")}
                   >
                     {s.name}
@@ -432,25 +516,29 @@ export function CreateClassModal({
             </div>
           </div>
 
-          {/* Row 3: Teacher + Academic Year */}
+          {/* Row 3: Teacher + Academic Year. A workspace owner teaches every class. */}
           <div className="grid grid-cols-2 gap-4">
-            <SelectField
-              id="teacher"
-              label="Teacher *"
-              value={teacherId}
-              onChange={setTeacherId}
-              disabled={teachersLoading}
-              error={errors.teacher}
-            >
-              <option value="">
-                {teachersLoading ? "Loading…" : "Select teacher"}
-              </option>
-              {teachers?.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.first_name} {t.last_name}
+            {!isTeacher && (
+              <SelectField
+                id="teacher"
+                label="Teacher *"
+                value={teacherId}
+                onChange={setTeacherId}
+                disabled={props.teachersLoading}
+                error={errors.teacher}
+                fieldClass={styles.field}
+                hintClass={styles.hint}
+              >
+                <option value="">
+                  {props.teachersLoading ? "Loading…" : "Select teacher"}
                 </option>
-              ))}
-            </SelectField>
+                {props.teachers?.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.first_name} {t.last_name}
+                  </option>
+                ))}
+              </SelectField>
+            )}
 
             <div>
               <label
@@ -465,7 +553,7 @@ export function CreateClassModal({
                 value={academicYear}
                 onChange={(e) => setAcademicYear(e.target.value)}
                 pattern="^\d{4}-\d{4}$"
-                className="w-full px-4 py-2.5 rounded-xl border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary"
+                className={`w-full px-4 py-2.5 rounded-xl border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 ${styles.field}`}
               />
               {errors.academicYear && (
                 <p className="mt-1 text-xs text-brand-red">
@@ -491,7 +579,9 @@ export function CreateClassModal({
                   )}
                 </p>
                 {selectedStudentIds.size > 0 && (
-                  <span className="text-xs font-semibold text-brand-primary">
+                  <span
+                    className={`text-xs font-semibold ${styles.accentText}`}
+                  >
                     {selectedStudentIds.size} selected
                   </span>
                 )}
@@ -509,7 +599,7 @@ export function CreateClassModal({
                     placeholder="Search students…"
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 rounded-lg border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary"
+                    className={`w-full pl-9 pr-4 py-2 rounded-lg border border-brand-border bg-white text-brand-ink font-sans text-sm focus:outline-none focus:ring-2 ${styles.field}`}
                   />
                 </div>
 
@@ -522,7 +612,7 @@ export function CreateClassModal({
                       checked={allSelected}
                       onChange={toggleSelectAll}
                       aria-label={`Select all ${filteredStudents.length} students`}
-                      className="w-4 h-4 rounded border-brand-border text-brand-primary focus:ring-brand-primary"
+                      className={`w-4 h-4 rounded border-brand-border ${styles.checkbox}`}
                     />
                     <span className="text-xs font-semibold text-brand-ink">
                       Select all ({filteredStudents.length})
@@ -566,16 +656,14 @@ export function CreateClassModal({
                         key={s.id}
                         className={[
                           "flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-all",
-                          checked
-                            ? "bg-brand-green-light border-brand-primary"
-                            : "border-role-school-border hover:border-brand-primary/50",
+                          checked ? styles.rowChecked : styles.rowIdle,
                         ].join(" ")}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleStudent(s.id)}
-                          className="w-4 h-4 rounded border-brand-border text-brand-primary focus:ring-brand-primary"
+                          className={`w-4 h-4 rounded border-brand-border ${styles.checkbox}`}
                         />
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-sm text-brand-ink truncate">
@@ -620,7 +708,7 @@ export function CreateClassModal({
               variant="primary"
               loading={submitting}
               disabled={submitting}
-              className="flex-1"
+              className={`flex-1 ${styles.submit}`.trim()}
             >
               {selectedStudentIds.size > 0
                 ? `Create Class (${selectedStudentIds.size} students)`
