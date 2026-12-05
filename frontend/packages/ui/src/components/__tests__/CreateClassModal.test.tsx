@@ -40,8 +40,14 @@ const STUDENTS = [
   },
 ];
 
-function renderModal(overrides: Partial<CreateClassModalProps> = {}) {
-  const props: CreateClassModalProps = {
+/** A school admin's modal. Overrides cannot switch the variant (see renderWorkspaceModal). */
+type SchoolAdminModalProps = Extract<
+  CreateClassModalProps,
+  { variant?: "school-admin" }
+>;
+
+function renderModal(overrides: Partial<SchoolAdminModalProps> = {}) {
+  const props: SchoolAdminModalProps = {
     isOpen: true,
     onClose: jest.fn(),
     onCreated: jest.fn(),
@@ -86,7 +92,7 @@ function fillRequiredFields() {
 }
 
 /** A workspace owner's modal: no teacher list, the owner is always the class teacher. */
-function renderWorkspaceModal() {
+function renderWorkspaceModal(ownerTeacherId = "owner-1") {
   const props: CreateClassModalProps = {
     isOpen: true,
     onClose: jest.fn(),
@@ -102,7 +108,7 @@ function renderWorkspaceModal() {
     studentsLoading: false,
     onSubmit: jest.fn().mockResolvedValue(undefined),
     variant: "teacher",
-    ownerTeacherId: "owner-1",
+    ownerTeacherId,
   };
   render(<CreateClassModal {...props} />);
   return props;
@@ -342,6 +348,27 @@ describe("CreateClassModal", () => {
 
       expect(screen.getByText("Class name is required")).toBeInTheDocument();
       expect(screen.queryByText("Teacher is required")).not.toBeInTheDocument();
+    });
+
+    test("test_create_class_modal_when_teacher_variant_owner_id_empty_then_shows_visible_error", () => {
+      const props = renderWorkspaceModal("");
+      fireEvent.change(screen.getByLabelText(/class name/i), {
+        target: { value: "Maths at home" },
+      });
+      fireEvent.change(screen.getByLabelText(/^grade/i), {
+        target: { value: "g9" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Mathematics" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Create Class" }));
+
+      // There is no teacher field to show the error under, so it must not fail silently.
+      expect(
+        screen.getByText(
+          "Your account is still loading. Try again in a moment.",
+        ),
+      ).toBeInTheDocument();
+      expect(props.onSubmit).not.toHaveBeenCalled();
     });
   });
 });

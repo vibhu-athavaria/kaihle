@@ -328,6 +328,11 @@ export function CreateClassModal(props: CreateClassModalProps) {
     if (!ACADEMIC_YEAR_REGEX.test(academicYear))
       errs.academicYear = "Format: YYYY-YYYY";
     setErrors(errs);
+    // A workspace owner has no teacher field to show the error under. The owner id is
+    // only empty while the signed-in user is still loading.
+    if (isTeacher && errs.teacher) {
+      setSubmitError("Your account is still loading. Try again in a moment.");
+    }
     return Object.keys(errs).length === 0;
   }
 
@@ -703,7 +708,7 @@ export function CreateClassModal(props: CreateClassModalProps) {
               variant="primary"
               loading={submitting}
               disabled={submitting}
-              className={`flex-1 ${styles.submit}`}
+              className={`flex-1 ${styles.submit}`.trim()}
             >
               {selectedStudentIds.size > 0
                 ? `Create Class (${selectedStudentIds.size} students)`
