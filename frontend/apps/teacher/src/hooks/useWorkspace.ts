@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient, useAuth } from "@kaihle/auth";
+import { learnerNounFor, type LearnerNoun } from "@kaihle/types";
 
 // A self-serve workspace (workspaces plan, D1). Null for a teacher in a real school.
 export type WorkspaceType = "TEACHER_WORKSPACE" | "FAMILY";
@@ -13,6 +14,8 @@ export interface WorkspaceContext {
   workspaceType: WorkspaceType | null;
   /** True for the owner of a workspace, who runs its classes and students. */
   isOwner: boolean;
+  /** "child" in a family workspace, where the owner is a parent; otherwise "student". */
+  learnerNoun: LearnerNoun;
   isLoading: boolean;
 }
 
@@ -37,9 +40,11 @@ export function useWorkspace(): WorkspaceContext {
     staleTime: Infinity,
   });
 
+  const workspaceType = data?.workspace_type ?? null;
   return {
-    workspaceType: data?.workspace_type ?? null,
+    workspaceType,
     isOwner: data?.is_workspace_owner ?? false,
+    learnerNoun: learnerNounFor(workspaceType),
     isLoading,
   };
 }

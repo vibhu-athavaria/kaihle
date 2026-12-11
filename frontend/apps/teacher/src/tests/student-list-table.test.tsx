@@ -6,10 +6,11 @@ import { StudentListTable } from "../components/students/StudentListTable";
 
 function renderTable(
   students: Parameters<typeof StudentListTable>[0]["students"],
+  learnerNoun?: "student" | "child",
 ) {
   return render(
     <MemoryRouter>
-      <StudentListTable students={students} />
+      <StudentListTable students={students} learnerNoun={learnerNoun} />
     </MemoryRouter>,
   );
 }
@@ -43,5 +44,21 @@ describe("StudentListTable", () => {
   test("test_student_list_table_when_empty_then_shows_empty_state", () => {
     renderTable([]);
     expect(screen.getByText("No students yet")).toBeInTheDocument();
+  });
+
+  test("test_student_list_table_when_family_workspace_then_says_children", () => {
+    renderTable([], "child");
+    expect(screen.getByText("No children yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("There are no children enrolled in your classes yet."),
+    ).toBeInTheDocument();
+  });
+
+  test("test_student_list_table_when_family_workspace_with_rows_then_child_header", () => {
+    renderTable([baseStudent], "child");
+    expect(screen.getByText("Child")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Search children..."),
+    ).toBeInTheDocument();
   });
 });

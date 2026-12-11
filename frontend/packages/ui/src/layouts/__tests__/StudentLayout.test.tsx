@@ -32,39 +32,43 @@ describe("StudentLayout", () => {
     expect(screen.getByText("Kaihle")).toBeInTheDocument();
   });
 
-  it("renders LEARN navigation section", () => {
-    renderLayout();
-    expect(screen.getByText("Learn")).toBeInTheDocument();
-  });
-
-  it("renders nav items: Home, My progress, Study plans, Assessments", () => {
+  it("renders HOME navigation section", () => {
     renderLayout();
     expect(screen.getByText("Home")).toBeInTheDocument();
-    expect(screen.getByText("My progress")).toBeInTheDocument();
-    expect(screen.getByText("Study plans")).toBeInTheDocument();
-    expect(screen.getByText("Assessments")).toBeInTheDocument();
   });
 
-  it("renders profile card with student name and grade info", () => {
-    renderLayout({
-      studentName: "Jane Doe",
-      gradeName: "Grade 9",
-      curriculumName: "Cambridge IGCSE",
-    });
-    expect(screen.getByText("Jane Doe")).toBeInTheDocument();
-    expect(screen.getByText(/Grade 9/)).toBeInTheDocument();
-    expect(screen.getByText(/Cambridge IGCSE/)).toBeInTheDocument();
+  it("renders nav items: Dashboard, Assessments", () => {
+    renderLayout();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+      "href",
+      "/student/dashboard",
+    );
+    expect(screen.getByRole("link", { name: "Assessments" })).toHaveAttribute(
+      "href",
+      "/student/assessments",
+    );
+    // My progress is hidden for the MVP; study plans were removed from the product.
+    expect(screen.queryByText("My progress")).not.toBeInTheDocument();
+    expect(screen.queryByText("Study plans")).not.toBeInTheDocument();
+  });
+
+  it("renders student first name in greeting and full name on avatar", () => {
+    renderLayout({ studentName: "Jane Doe" });
+    expect(screen.getByText(/, Jane/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Jane Doe — open settings" }),
+    ).toBeInTheDocument();
   });
 
   it("renders logout button", () => {
     renderLayout();
-    expect(screen.getByText("Logout")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
   it("calls onLogout when logout button is clicked", () => {
     const onLogout = jest.fn();
     renderLayout({ onLogout });
-    screen.getByText("Logout").click();
+    screen.getByRole("button", { name: "Log out" }).click();
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
@@ -75,12 +79,13 @@ describe("StudentLayout", () => {
         name: "Mathematics 9B",
         subjectName: "Mathematics",
         subjectId: "subj-1",
+        teacherName: "Ms Patel",
         diagnosticStatus: "COMPLETED" as const,
         diagnosticAttemptId: null,
       },
     ];
     renderLayout({ classes });
-    expect(screen.getByText("Classes")).toBeInTheDocument();
+    expect(screen.getByText("My Classes")).toBeInTheDocument();
     expect(screen.getByText("Mathematics 9B")).toBeInTheDocument();
   });
 
@@ -109,13 +114,14 @@ describe("StudentLayout", () => {
     expect(container.textContent).toContain("Cambridge IGCSE");
   });
 
-  it("renders locked class with Lock icon", () => {
+  it("renders a class with a pending diagnostic as a labelled link", () => {
     const classes = [
       {
         id: "cls-1",
         name: "Chemistry 10A",
         subjectName: "Chemistry",
         subjectId: "subj-2",
+        teacherName: "Mr Okafor",
         diagnosticStatus: "PENDING" as const,
         diagnosticAttemptId: null,
       },
