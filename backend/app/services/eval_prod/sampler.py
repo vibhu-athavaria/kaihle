@@ -14,6 +14,11 @@ ACTOR. A user-triggered run passes the signed-in `User`; a scheduled (Celery bea
 user, so it passes `SYSTEM_EVAL_ACTOR`. Both satisfy `SamplingActor` (anything with a `role`) and
 face the same strict guard: the bypass is by ROLE, so a `SystemActor` built with any other role is
 refused exactly like a non-admin user.
+
+WORKSPACES (workspaces plan, Phase 4). Events from self-serve workspaces (`schools.type` other than
+`SCHOOL`) are left out unless `include_workspaces=True`. Those tenants are independent teachers and
+families who have not agreed to evaluation use of their children's data (plan decision D2).
+Platform-level events (`school_id` NULL) are always kept.
 """
 
 import uuid
@@ -22,11 +27,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import Select, String, cast, func, literal, select
+from sqlalchemy import ColumnElement, Select, String, cast, func, literal, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.llm_usage import LlmUsageEvent
-from app.models.school import School
+from app.models.school import School, SchoolType
 from app.models.user import User, UserRole
 
 HARD_MAX_PER_TASK = 200
@@ -81,10 +86,24 @@ def _require_kaihle_admin(actor: SamplingActor) -> None:
     raise SamplerAccessError("Cross-school sampling is restricted to Kaihle Admin")
 
 
+def _from_platform_or_real_school() -> ColumnElement[bool]:
+    real_schools = select(School.id).where(School.type == SchoolType.SCHOOL)
+    return or_(LlmUsageEvent.school_id.is_(None), LlmUsageEvent.school_id.in_(real_schools))
+
+
 def build_sample_statement(
-    tasks: Collection[str], window_start: datetime, window_end: datetime, limit_per_task: int, seed: str
+    tasks: Collection[str],
+    window_start: datetime,
+    window_end: datetime,
+    limit_per_task: int,
+    seed: str,
+    *,
+    include_workspaces: bool = False,
 ) -> Select[tuple[uuid.UUID, str, str, str | None, uuid.UUID | None, str | None, str, datetime]]:
-    """SELECT-only statement: succeeded rows with a response, ranked per task by the seeded hash."""
+    """SELECT-only statement: succeeded rows with a response, ranked per task by the seeded hash.
+
+    Without `include_workspaces`, keeps only platform-level rows and rows from real schools.
+    """
     order_key = func.md5(func.concat(cast(LlmUsageEvent.id, String), literal(seed, String)))
     rank = func.row_number().over(partition_by=LlmUsageEvent.task, order_by=(order_key, LlmUsageEvent.id)).label("rn")
     ranked = (
@@ -105,6 +124,7 @@ def build_sample_statement(
             LlmUsageEvent.response_text.is_not(None),
             LlmUsageEvent.created_at >= window_start,
             LlmUsageEvent.created_at < window_end,
+            true() if include_workspaces else _from_platform_or_real_school(),
         )
         .subquery("ranked")
     )
@@ -133,8 +153,12 @@ async def sample_usage_events(
     window_end: datetime,
     limit_per_task: int,
     seed: str,
+    include_workspaces: bool = False,
 ) -> list[SampledEvent]:
-    """Seeded sample of usage events per task in [window_start, window_end). Read-only."""
+    """Seeded sample of usage events per task in [window_start, window_end). Read-only.
+
+    Workspace events are excluded unless `include_workspaces` is True (see module docstring).
+    """
     _require_kaihle_admin(actor)
     if limit_per_task < 1:
         raise ValueError("limit_per_task must be at least 1")
@@ -142,7 +166,14 @@ async def sample_usage_events(
         raise ValueError("window_start must be before window_end")
     if not tasks:
         return []
-    statement = build_sample_statement(tasks, window_start, window_end, min(limit_per_task, HARD_MAX_PER_TASK), seed)
+    statement = build_sample_statement(
+        tasks,
+        window_start,
+        window_end,
+        min(limit_per_task, HARD_MAX_PER_TASK),
+        seed,
+        include_workspaces=include_workspaces,
+    )
     result = await db.execute(statement)
     return [
         SampledEvent(
