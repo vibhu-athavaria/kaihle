@@ -9,10 +9,16 @@ import { ClassesPage } from "../pages/classes/ClassesPage";
 import { MyStudentsPage } from "../pages/MyStudents";
 
 let mockIsOwner = false;
+let mockIsFamily = false;
 jest.mock("../hooks/useWorkspace", () => ({
   useWorkspace: () => ({
     isOwner: mockIsOwner,
-    workspaceType: mockIsOwner ? "TEACHER_WORKSPACE" : null,
+    workspaceType: mockIsFamily
+      ? "FAMILY"
+      : mockIsOwner
+        ? "TEACHER_WORKSPACE"
+        : null,
+    learnerNoun: mockIsFamily ? "child" : "student",
     isLoading: false,
   }),
 }));
@@ -29,19 +35,27 @@ jest.mock("../pages/dashboard/ClassCard", () => ({
   ClassCardSkeleton: () => null,
 }));
 jest.mock("../components/students/StudentListTable", () => ({
-  StudentListTable: () => null,
+  StudentListTable: ({ learnerNoun }: { learnerNoun: string }) => (
+    <div>table noun: {learnerNoun}</div>
+  ),
 }));
 jest.mock("../components/workspace/WorkspaceCreateClassModal", () => ({
   WorkspaceCreateClassModal: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div>Create class modal</div> : null,
 }));
 jest.mock("../components/workspace/WorkspaceCreateStudentModal", () => ({
-  WorkspaceCreateStudentModal: ({ open }: { open: boolean }) =>
-    open ? <div>Add student modal</div> : null,
+  WorkspaceCreateStudentModal: ({
+    open,
+    learnerNoun,
+  }: {
+    open: boolean;
+    learnerNoun: string;
+  }) => (open ? <div>Add {learnerNoun} modal</div> : null),
 }));
 
 beforeEach(() => {
   mockIsOwner = false;
+  mockIsFamily = false;
   mockClasses = [];
 });
 
@@ -98,5 +112,18 @@ describe("MyStudentsPage", () => {
     expect(
       screen.queryByRole("button", { name: "Add student" }),
     ).not.toBeInTheDocument();
+  });
+
+  test("test_students_page_when_family_owner_then_says_children", () => {
+    mockIsOwner = true;
+    mockIsFamily = true;
+    render(<MyStudentsPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "Children" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("table noun: child")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+    expect(screen.getByText("Add child modal")).toBeInTheDocument();
   });
 });

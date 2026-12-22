@@ -92,7 +92,10 @@ function fillRequiredFields() {
 }
 
 /** A workspace owner's modal: no teacher list, the owner is always the class teacher. */
-function renderWorkspaceModal(ownerTeacherId = "owner-1") {
+function renderWorkspaceModal(
+  ownerTeacherId = "owner-1",
+  learnerNoun?: "student" | "child",
+) {
   const props: CreateClassModalProps = {
     isOpen: true,
     onClose: jest.fn(),
@@ -109,6 +112,7 @@ function renderWorkspaceModal(ownerTeacherId = "owner-1") {
     onSubmit: jest.fn().mockResolvedValue(undefined),
     variant: "teacher",
     ownerTeacherId,
+    learnerNoun,
   };
   render(<CreateClassModal {...props} />);
   return props;
@@ -369,6 +373,21 @@ describe("CreateClassModal", () => {
         ),
       ).toBeInTheDocument();
       expect(props.onSubmit).not.toHaveBeenCalled();
+    });
+
+    test("test_create_class_modal_when_family_workspace_then_picker_says_children", () => {
+      renderWorkspaceModal("owner-1", "child");
+      fireEvent.change(screen.getByLabelText(/^grade/i), {
+        target: { value: "g9" },
+      });
+
+      expect(screen.getByText("loads children below")).toBeInTheDocument();
+      // The heading also holds the "— 2 available" count, so match part of its text.
+      expect(screen.getByText(/Grade 9 Children/)).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText("Search children…"),
+      ).toBeInTheDocument();
+      expect(screen.queryAllByText(/students/i)).toHaveLength(0);
     });
   });
 });

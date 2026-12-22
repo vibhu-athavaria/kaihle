@@ -1,4 +1,5 @@
 import React from "react";
+import type { LearnerNoun } from "@kaihle/types";
 import { Sidebar, TopNav } from "../components/nav";
 import { Toaster } from "../toast";
 
@@ -13,6 +14,8 @@ interface DashboardLayoutProps {
   settingsHref?: string;
   /** Teacher-only: drives the "Content Review" sidebar badge. Ignored for school-admin. */
   contentReviewPendingCount?: number;
+  /** Teacher-only: "child" in a family workspace. Defaults to "student". */
+  learnerNoun?: LearnerNoun;
 }
 
 export function DashboardLayout({
@@ -25,6 +28,7 @@ export function DashboardLayout({
   permissions,
   settingsHref,
   contentReviewPendingCount,
+  learnerNoun,
 }: DashboardLayoutProps) {
   const bgClass =
     variant === "teacher" ? "bg-role-teacher-bg" : "bg-role-school-bg";
@@ -40,6 +44,7 @@ export function DashboardLayout({
         permissions={permissions}
         settingsHref={settingsHref ?? defaultSettingsHref}
         contentReviewPendingCount={contentReviewPendingCount}
+        learnerNoun={learnerNoun}
       />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <TopNav

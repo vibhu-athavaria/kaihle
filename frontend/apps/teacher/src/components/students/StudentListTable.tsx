@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { Search, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { getLearnerTerms, type LearnerNoun } from "@kaihle/types";
 
 export interface StudentListItem {
   id: string;
@@ -14,6 +15,8 @@ export interface StudentListItem {
 interface StudentListTableProps {
   students: StudentListItem[];
   isLoading?: boolean;
+  /** "child" in a family workspace; defaults to "student". */
+  learnerNoun?: LearnerNoun;
 }
 
 function TableSkeleton() {
@@ -29,7 +32,9 @@ function TableSkeleton() {
 export function StudentListTable({
   students,
   isLoading,
+  learnerNoun,
 }: StudentListTableProps) {
+  const terms = getLearnerTerms(learnerNoun);
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
@@ -51,10 +56,10 @@ export function StudentListTable({
       <div className="bg-white rounded-2xl border border-brand-border p-12 text-center">
         <div className="text-4xl mb-3">📋</div>
         <h3 className="font-display font-semibold text-brand-ink mb-1">
-          No students yet
+          No {terms.many} yet
         </h3>
         <p className="text-sm text-brand-muted">
-          There are no students enrolled in your classes yet.
+          There are no {terms.many} enrolled in your classes yet.
         </p>
       </div>
     );
@@ -70,7 +75,7 @@ export function StudentListTable({
           />
           <input
             type="text"
-            placeholder="Search students..."
+            placeholder={`Search ${terms.many}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 border border-brand-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
@@ -84,7 +89,7 @@ export function StudentListTable({
             <thead>
               <tr className="bg-brand-bg border-b border-brand-border">
                 <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-widest text-role-teacher-muted">
-                  Student
+                  {terms.One}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-widest text-role-teacher-muted">
                   Classes
@@ -103,7 +108,7 @@ export function StudentListTable({
                   >
                     <td className="px-4 py-3 border-b border-brand-border">
                       <div className="font-medium text-brand-ink group-hover:text-brand-primary transition-colors">
-                        {student.name || "Unknown Student"}
+                        {student.name || `Unknown ${terms.One}`}
                       </div>
                       <div className="flex items-center gap-2 mt-0.5">
                         {student.gradeName && (
@@ -148,7 +153,7 @@ export function StudentListTable({
                     colSpan={3}
                     className="px-4 py-10 text-center text-sm text-brand-muted"
                   >
-                    No students match your search.
+                    No {terms.many} match your search.
                   </td>
                 </tr>
               )}

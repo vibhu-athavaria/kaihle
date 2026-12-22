@@ -4,6 +4,11 @@
 // (variant="teacher"), where the backend generates the student's username.
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import {
+  getLearnerTerms,
+  type LearnerNoun,
+  type LearnerTerms,
+} from "@kaihle/types";
 import { Modal } from "./Modal";
 import { toast } from "../toast";
 
@@ -36,6 +41,8 @@ interface CreateStudentModalBaseProps {
   grades: CreateStudentGradeOption[];
   /** True while the caller's create request is in flight. */
   isSubmitting: boolean;
+  /** "child" in a family workspace; the default "student" everywhere else. */
+  learnerNoun?: LearnerNoun;
 }
 
 /**
@@ -81,19 +88,21 @@ function LoginDetails({
   password,
   ring,
   submit,
+  terms,
   onDone,
 }: {
   username: string;
   password: string;
   ring: string;
   submit: string;
+  terms: LearnerTerms;
   onDone: () => void;
 }) {
   return (
     <div className="space-y-4 p-6">
       <p className="text-sm text-brand-body -mt-2">
-        Give these login details to the student. Write the password down now: it
-        will not be shown again.
+        Give these login details to the {terms.one}. Write the password down
+        now: it will not be shown again.
       </p>
       <dl className="rounded-lg border border-brand-gold-mid bg-brand-gold-light px-4 py-3 space-y-2">
         <div className="flex items-baseline justify-between gap-3">
@@ -149,7 +158,13 @@ function getPasswordStrength(password: string): {
   return { score: 3, label: "Strong" };
 }
 
-function PasswordStrengthBar({ password }: { password: string }) {
+function PasswordStrengthBar({
+  password,
+  terms,
+}: {
+  password: string;
+  terms: LearnerTerms;
+}) {
   const { score, label } = getPasswordStrength(password);
   const colors = ["bg-gray-200", "bg-red-500", "bg-amber-500", "bg-green-600"];
   const activeColor = colors[score];
@@ -167,7 +182,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
         ))}
       </div>
       <p className="text-xs text-brand-muted">
-        {label} · share this password with the student
+        {label} · share this password with the {terms.one}
       </p>
     </div>
   );
@@ -175,6 +190,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
 
 export function CreateStudentModal(props: CreateStudentModalProps) {
   const { open, onOpenChange, grades, isSubmitting } = props;
+  const terms = getLearnerTerms(props.learnerNoun);
   // Read through props (not destructured) so the variant narrows onSubmit's return type.
   const isTeacher = props.variant === "teacher";
   const styles = VARIANT_STYLES[props.variant ?? "school-admin"];
@@ -252,25 +268,25 @@ export function CreateStudentModal(props: CreateStudentModalProps) {
       if (props.variant === "teacher") {
         const result = await props.onSubmit(payload);
         if (result.username) {
-          toast.success(`Student ${name} created`);
+          toast.success(`${terms.One} ${name} created`);
           setCreated({ username: result.username, password });
           return;
         }
         // The backend always generates a workspace username. If none came back, say so
-        // and close: the student exists, and leaving the form open invites a duplicate.
+        // and close: the learner exists, and leaving the form open invites a duplicate.
         toast.error(
-          `Student ${name} was created, but their username was not returned. Contact support for their login details.`,
+          `${terms.One} ${name} was created, but their username was not returned. Contact support for their login details.`,
         );
       } else {
         await props.onSubmit(payload);
-        toast.success(`Student ${name} created`);
+        toast.success(`${terms.One} ${name} created`);
       }
       reset();
       onOpenChange(false);
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { detail?: string } } })
         ?.response?.data?.detail;
-      const msg = detail ?? "Failed to create student";
+      const msg = detail ?? `Failed to create ${terms.one}`;
       toast.error(msg);
     }
   }
@@ -282,7 +298,7 @@ export function CreateStudentModal(props: CreateStudentModalProps) {
         if (!v) reset();
         onOpenChange(v);
       }}
-      title="New Student"
+      title={`New ${terms.One}`}
     >
       {created ? (
         <LoginDetails
@@ -290,6 +306,7 @@ export function CreateStudentModal(props: CreateStudentModalProps) {
           password={created.password}
           ring={styles.ring}
           submit={styles.submit}
+          terms={terms}
           onDone={() => {
             reset();
             onOpenChange(false);
@@ -299,8 +316,8 @@ export function CreateStudentModal(props: CreateStudentModalProps) {
         <form onSubmit={handleSubmit} className="space-y-4 p-6">
           <p className="text-sm text-brand-body -mt-2">
             {isTeacher
-              ? "Kaihle creates the student's username. You will see it with the password after you save."
-              : "Student can log in immediately with the username/email and password below."}
+              ? `Kaihle creates the ${terms.one}'s username. You will see it with the password after you save.`
+              : `${terms.One} can log in immediately with the username/email and password below.`}
           </p>
 
           {/* Name row */}
@@ -392,7 +409,9 @@ export function CreateStudentModal(props: CreateStudentModalProps) {
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-            {password.length > 0 && <PasswordStrengthBar password={password} />}
+            {password.length > 0 && (
+              <PasswordStrengthBar password={password} terms={terms} />
+            )}
             {errors.password && (
               <p className="text-red-500 text-xs">{errors.password}</p>
             )}
@@ -471,7 +490,7 @@ export function CreateStudentModal(props: CreateStudentModalProps) {
                   >
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
-                  Create student
+                  Create {terms.one}
                 </>
               )}
             </button>

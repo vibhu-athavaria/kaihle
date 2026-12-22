@@ -24,14 +24,23 @@ function renderModal({
   onSubmit = jest.fn().mockResolvedValue(undefined),
   isSubmitting = false,
   variant,
+  learnerNoun,
 }: {
   open?: boolean;
   onSubmit?: jest.Mock;
   isSubmitting?: boolean;
   variant?: "school-admin" | "teacher";
+  learnerNoun?: "student" | "child";
 } = {}) {
   const onOpenChange = jest.fn();
-  const common = { open, onOpenChange, grades: GRADES, isSubmitting, onSubmit };
+  const common = {
+    open,
+    onOpenChange,
+    grades: GRADES,
+    isSubmitting,
+    onSubmit,
+    learnerNoun,
+  };
   const utils = render(
     variant === "teacher" ? (
       <CreateStudentModal {...common} variant="teacher" />
@@ -378,6 +387,28 @@ describe("CreateStudentModal", () => {
       expect(
         screen.queryByRole("button", { name: "Done" }),
       ).not.toBeInTheDocument();
+    });
+
+    test("test_create_student_modal_when_family_workspace_then_says_child", async () => {
+      renderModal({
+        variant: "teacher",
+        learnerNoun: "child",
+        onSubmit: jest.fn().mockResolvedValue({ username: "aisha-k7m2" }),
+      });
+
+      expect(screen.getByText("New Child")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /create student/i }),
+      ).not.toBeInTheDocument();
+      fillWorkspaceStudent();
+      fireEvent.click(screen.getByRole("button", { name: /create child/i }));
+
+      expect(
+        await screen.findByText(/Give these login details to the child\./),
+      ).toBeInTheDocument();
+      expect(toast.success).toHaveBeenCalledWith(
+        "Child Aisha Al-Rashid created",
+      );
     });
   });
 });

@@ -5,8 +5,11 @@ const STORAGE_KEY = "kaihle-auth";
 const mockUser = {
   id: "123",
   email: "test@kaihle.com",
+  username: "test.teacher",
+  first_name: "Test",
   role: "TEACHER" as const,
   school_id: "school-123",
+  permissions: null,
 };
 
 describe("tokenStore", () => {
@@ -47,9 +50,14 @@ describe("tokenStore", () => {
 
       localStorage.clear();
 
-      const state = useAuthStore.getState();
-      expect(state.isAuthenticated).toBe(false);
-      expect(state.accessToken).toBeNull();
+      // A page load builds a fresh store from storage; load the module again to do the same.
+      jest.isolateModules(() => {
+        const { useAuthStore: reloadedStore } =
+          jest.requireActual<typeof import("../tokenStore")>("../tokenStore");
+        const state = reloadedStore.getState();
+        expect(state.isAuthenticated).toBe(false);
+        expect(state.accessToken).toBeNull();
+      });
     });
   });
 

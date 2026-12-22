@@ -14,8 +14,11 @@ jest.mock("jwt-decode", () => ({
 const mockUser = (overrides?: Partial<User>): User => ({
   id: "user-123",
   email: "test@example.com",
+  username: "test.user",
+  first_name: "Test",
   role: "TEACHER",
   school_id: "school-456",
+  permissions: null,
   ...overrides,
 });
 

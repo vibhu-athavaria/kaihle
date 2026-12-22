@@ -31,8 +31,11 @@ describe("apiClient", () => {
     useAuthStore.getState().setTokens("test-access-token", "refresh-token", {
       id: "user-1",
       email: "test@example.com",
+      username: "test.user",
+      first_name: "Test",
       role: "STUDENT",
       school_id: null,
+      permissions: null,
     });
 
     // Set up mock to return success
@@ -55,8 +58,11 @@ describe("apiClient", () => {
       .setTokens("old-access-token", "valid-refresh-token", {
         id: "user-1",
         email: "test@example.com",
+        username: "test.user",
+        first_name: "Test",
         role: "STUDENT",
         school_id: null,
+        permissions: null,
       });
 
     // Track if refresh was called
@@ -101,8 +107,11 @@ describe("apiClient", () => {
       .setTokens("old-access-token", "valid-refresh-token", {
         id: "user-1",
         email: "test@example.com",
+        username: "test.user",
+        first_name: "Test",
         role: "STUDENT",
         school_id: null,
+        permissions: null,
       });
 
     // Mock refresh endpoint to fail

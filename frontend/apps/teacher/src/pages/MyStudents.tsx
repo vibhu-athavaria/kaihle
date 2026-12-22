@@ -8,6 +8,7 @@ import { StudentListTable } from "../components/students/StudentListTable";
 import { WorkspaceCreateStudentModal } from "../components/workspace/WorkspaceCreateStudentModal";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { useAuth } from "@kaihle/auth";
+import { getLearnerTerms } from "@kaihle/types";
 
 export function MyStudentsPage() {
   const { user } = useAuth();
@@ -17,7 +18,8 @@ export function MyStudentsPage() {
 
   const [filterClassId, setFilterClassId] = useState<string | null>(null);
   // In a workspace the owner adds students; in a school the school admin does.
-  const { isOwner } = useWorkspace();
+  const { isOwner, learnerNoun } = useWorkspace();
+  const terms = getLearnerTerms(learnerNoun);
   const [addOpen, setAddOpen] = useState(false);
 
   const allClassIds = useMemo(() => {
@@ -59,11 +61,11 @@ export function MyStudentsPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="font-display font-bold text-2xl text-brand-ink">
-            Students
+            {terms.Many}
           </h1>
           <p className="text-sm text-brand-muted">
             {isOwner
-              ? "Students in your classes. A new student appears here once you add them to a class."
+              ? `${terms.Many} in your classes. A new ${terms.one} appears here once you add them to a class.`
               : "View student roster across all your classes"}
           </p>
         </div>
@@ -74,7 +76,7 @@ export function MyStudentsPage() {
             className="flex-shrink-0 inline-flex items-center gap-1.5 bg-brand-gold text-white rounded-full px-[18px] py-2 text-xs font-bold hover:bg-brand-gold-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:ring-offset-2"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            Add student
+            Add {terms.one}
           </button>
         )}
       </div>
@@ -112,10 +114,15 @@ export function MyStudentsPage() {
       <StudentListTable
         students={filteredStudents}
         isLoading={studentsLoading}
+        learnerNoun={learnerNoun}
       />
 
       {isOwner && (
-        <WorkspaceCreateStudentModal open={addOpen} onOpenChange={setAddOpen} />
+        <WorkspaceCreateStudentModal
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          learnerNoun={learnerNoun}
+        />
       )}
     </div>
   );

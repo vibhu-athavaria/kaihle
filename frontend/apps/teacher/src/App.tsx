@@ -46,6 +46,7 @@ import { SubtopicContentBrowser } from "./pages/SubtopicContentBrowser";
 import { AssessmentPreviewPage } from "./pages/assessments/AssessmentPreviewPage";
 import { SignupPage } from "./pages/SignupPage";
 import { usePendingReviewCount } from "./hooks/usePendingReviewCount";
+import { useWorkspace } from "./hooks/useWorkspace";
 
 // Plain function — no state, no effects, no React APIs
 function getTeacherGreeting(firstName: string | undefined): {
@@ -62,6 +63,7 @@ function TeacherShell() {
   const { user, logout } = useAuth();
   const { pageTitle } = getTeacherGreeting(user?.first_name);
   const { data: pendingReviewCount } = usePendingReviewCount();
+  const { learnerNoun } = useWorkspace();
 
   const routes = useMemo(
     () => [
@@ -91,6 +93,7 @@ function TeacherShell() {
       pageTitle={pageTitle}
       onLogout={logout}
       contentReviewPendingCount={pendingReviewCount}
+      learnerNoun={learnerNoun}
     >
       {innerRoutes}
     </DashboardLayout>
@@ -101,6 +104,7 @@ function TeacherContentShell() {
   const { user, logout } = useAuth();
   const { pageTitle } = getTeacherGreeting(user?.first_name);
   const { data: pendingReviewCount } = usePendingReviewCount();
+  const { learnerNoun } = useWorkspace();
 
   const contentRoutes = useMemo(
     () => [
@@ -130,6 +134,7 @@ function TeacherContentShell() {
       pageTitle={pageTitle}
       onLogout={logout}
       contentReviewPendingCount={pendingReviewCount}
+      learnerNoun={learnerNoun}
     >
       {innerRoutes}
     </DashboardLayout>
@@ -140,6 +145,7 @@ function TeacherSettingsApp() {
   const { user, logout } = useAuth();
   const { pageTitle } = getTeacherGreeting(user?.first_name);
   const { data: pendingReviewCount } = usePendingReviewCount();
+  const { learnerNoun } = useWorkspace();
 
   return (
     <DashboardLayout
@@ -147,6 +153,7 @@ function TeacherSettingsApp() {
       pageTitle={pageTitle}
       onLogout={logout}
       contentReviewPendingCount={pendingReviewCount}
+      learnerNoun={learnerNoun}
     >
       <TeacherSettingsPage />
     </DashboardLayout>
@@ -157,6 +164,7 @@ function NewAssessmentApp() {
   const { user, logout } = useAuth();
   const { pageTitle } = getTeacherGreeting(user?.first_name);
   const { data: pendingReviewCount } = usePendingReviewCount();
+  const { learnerNoun } = useWorkspace();
 
   return (
     <DashboardLayout
@@ -164,6 +172,7 @@ function NewAssessmentApp() {
       pageTitle={pageTitle}
       onLogout={logout}
       contentReviewPendingCount={pendingReviewCount}
+      learnerNoun={learnerNoun}
     >
       <NewAssessmentPage />
     </DashboardLayout>

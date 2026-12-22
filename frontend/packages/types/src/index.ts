@@ -21,6 +21,9 @@ export { ACADEMIC_YEAR_REGEX, currentAcademicYear } from "./academic-year";
 
 export type { Topic, TopicDetail } from "./curriculum";
 
+export { getLearnerTerms, learnerNounFor } from "./learner";
+export type { LearnerNoun, LearnerTerms } from "./learner";
+
 export { Permission, PERMISSION_DEFAULTS, hasPermission } from "./permissions";
 export type { PermissionKey } from "./permissions";
 

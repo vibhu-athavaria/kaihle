@@ -25,7 +25,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { hasPermission, Permission } from "@kaihle/types";
+import {
+  getLearnerTerms,
+  hasPermission,
+  Permission,
+  type LearnerNoun,
+} from "@kaihle/types";
 import { NavItem } from "./NavItem";
 import { useSidebarCollapsed } from "../../hooks/useSidebarCollapsed";
 
@@ -37,6 +42,8 @@ interface SidebarProps {
   /** Count of mini-course content items awaiting this teacher's review — drives the
    * "Content Review" nav badge. Ignored for non-teacher variants. */
   contentReviewPendingCount?: number;
+  /** Teacher-only: "child" in a family workspace renames the "Students" nav item. */
+  learnerNoun?: LearnerNoun;
 }
 
 interface NavSection {
@@ -46,6 +53,7 @@ interface NavSection {
 
 function buildTeacherSections(
   contentReviewPendingCount?: number,
+  learnerNoun?: LearnerNoun,
 ): NavSection[] {
   return [
     {
@@ -53,7 +61,11 @@ function buildTeacherSections(
       items: [
         { label: "Home", href: "/teacher/dashboard", icon: LayoutDashboard },
         { label: "Classes", href: "/teacher/classes", icon: Building2 },
-        { label: "Students", href: "/teacher/students", icon: Users },
+        {
+          label: getLearnerTerms(learnerNoun).Many,
+          href: "/teacher/students",
+          icon: Users,
+        },
         {
           label: "Assessments",
           href: "/teacher/assessments",
@@ -205,12 +217,13 @@ export function Sidebar({
   permissions,
   settingsHref,
   contentReviewPendingCount,
+  learnerNoun,
 }: SidebarProps) {
   const { collapsed, toggle } = useSidebarCollapsed();
 
   const sections =
     variant === "teacher"
-      ? buildTeacherSections(contentReviewPendingCount)
+      ? buildTeacherSections(contentReviewPendingCount, learnerNoun)
       : variant === "school-admin"
         ? buildSchoolAdminSections(permissions)
         : adminSections;
