@@ -14,7 +14,7 @@ AI-powered learning diagnostics platform for international schools (Cambridge, I
 **Target users:** Students (age 11–18), Teachers, School Admins, Parents, Kaihle Admin (internal).
 **Pilot target:** Micro-schools in Southeast Asia. Max 10 schools, ~400 students in v1.
 
-> Curriculum scope table and subject binding rules: `brv query "Kaihle curriculum scope and subject binding rules"`
+> Curriculum data and subject bindings: `backend/data/curriculum/`
 
 ---
 
@@ -24,7 +24,6 @@ AI-powered learning diagnostics platform for international schools (Cambridge, I
 **Frontend:** React + Vite + TypeScript (strict), Tailwind CSS v3, Zustand + React Query v5, React Hook Form + Zod, React Router v6.
 **Infrastructure:** PostgreSQL 16 + pgvector, Redis 7, AWS S3, Docker Compose, Render.com.
 
-> Full tech stack detail: `brv query "Kaihle locked tech stack"`
 
 ---
 
@@ -136,7 +135,7 @@ if current_user.school_id != school_id:
 ## 5. Authentication and Onboarding Flows
 
 > Full step-by-step flows (magic link, password setup, student onboarding, email/password login):
-> `brv query "Kaihle feature: auth (magic links, password setup, login, JWT scopes)"`
+> `docs/features/auth.md` and `docs/features/student_onboarding.md`
 
 **Summary:** Magic link → password setup (scoped JWT) → role-specific redirect. Student additionally completes learning profile questionnaire before dashboard access. Parents skip password setup in v1.
 
@@ -166,7 +165,7 @@ Single database. `school_id` on every non-curriculum table. Enforced at the serv
 
 All LLM calls go through `backend/app/ai/providers/router.py` via LiteLLM. All models are fully env-var driven — no model names in code. pgvector embeddings not used in v1. MCQ scoring is deterministic string comparison (not LLM).
 
-> Task→env-var routing table and self-hosting instructions: `brv query "Kaihle LLM provider routing"`
+> Task→env-var routing: `backend/app/ai/providers/router.py` and `backend/app/core/config.py`
 
 ---
 
@@ -214,7 +213,6 @@ Before declaring any task done, run through every item. Do not self-assess — v
 ### Content/document changes
 - [ ] If content was moved between documents — confirm every displaced piece has a verified destination
 - [ ] CONSTITUTION updated if any locked rule or project convention changed
-- [ ] BRV curated if feature implementation changed
 
 ---
 
@@ -243,8 +241,8 @@ Boundary: `score = 0.7` → Developing. `score = 0.71` → Strong.
 | Screen specs per role (page inventory, component specs, data map) | `docs/design/screens/TEACHER_SCREENS.md` etc. |
 | Architecture decisions | `docs/adr/ADR-*.md` |
 | Doubt files (blocked tasks) | `docs/doubts/DOUBT-{timestamp}.md` |
-| Environment variables | `brv query "Kaihle environment variables"` |
-| Auth/onboarding flows | `brv query "Kaihle feature: auth"` |
-| Diagnostic assessment detail | `brv query "Kaihle feature: student onboarding"` |
-| Student learning profile schema | `brv query "Kaihle student learning profile"` |
-| Curriculum scope and subject bindings | `brv query "Kaihle curriculum scope"` |
+| Environment variables | `.env.example` |
+| Auth/onboarding flows | `docs/features/auth.md` |
+| Diagnostic assessment detail | `docs/features/diagnostic_assessments.md`, `docs/features/student_onboarding.md` |
+| Student learning profile schema | `docs/features/student_learning_profile.md` |
+| Curriculum scope and subject bindings | `backend/data/curriculum/` |

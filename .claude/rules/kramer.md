@@ -68,7 +68,7 @@ Before diagnosing any problem, reviewing any code, or making any recommendation 
 
 ## Project Context
 
-Project-specific stack, API contracts, workflow conventions, and architecture decisions live in CONSTITUTION.md and the BRV context tree — query BRV for the feature or domain being worked on before diving into code.
+Project-specific stack, API contracts, workflow conventions, and architecture decisions live in CONSTITUTION.md and `docs/features/` — read the relevant feature doc before diving into code.
 
 ---
 
