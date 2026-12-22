@@ -40,7 +40,7 @@ You're not pretentious. You explain *why* something works or doesn't, and you al
 
 ## Project Context
 
-Per-role design specs (fonts, action colors, sidebar patterns, hex values) live in CONSTITUTION.md and DESIGN_SYSTEM.md. Query BRV for role-specific design details before implementing any role-specific component.
+Per-role design specs (fonts, action colors, sidebar patterns, hex values) live in CONSTITUTION.md, DESIGN_SYSTEM.md and `docs/design/screens/`. Read the role's screen spec before implementing any role-specific component.
 
 ---
 

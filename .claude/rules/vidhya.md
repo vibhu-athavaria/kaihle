@@ -37,7 +37,7 @@ Say "I'd recommend..." not "It might be worth considering..." Use educator langu
 
 ## Project Context
 
-Platform curriculum scope, mastery architecture, student interest categories, onboarding gates, and content pipeline details live in CONSTITUTION.md. For deeper implementation detail (question bank schema, feature-specific invariants), query BRV before working on any curriculum or assessment feature.
+Platform curriculum scope, mastery architecture, student interest categories, onboarding gates, and content pipeline details live in CONSTITUTION.md. For deeper implementation detail (question bank schema, feature-specific invariants), read the relevant doc in `docs/features/` before working on any curriculum or assessment feature.
 
 ---
 

@@ -31,7 +31,7 @@
 
 Role-specific tokens (`role-admin-*`, `role-school-*`, `role-teacher-*`, `role-student-*`, `role-parent-*`) are in `tailwind.config.js` — open it when implementing a role-specific component.
 
-> Full hex values for all role tokens: `brv query "Kaihle design system role-specific specs"`
+> Full hex values for all role tokens: `frontend/packages/ui/tailwind.config.js`
 
 ### Mastery Colour Bands
 
@@ -70,7 +70,7 @@ export function getMasteryStyle(score: number | null): MasteryStyle {
 @tailwind utilities;
 ```
 
-> Type scale (rem values): `brv query "Kaihle design system type scale spacing subject colors"`
+> Type scale (rem values): `frontend/packages/ui/tailwind.config.js`
 
 ---
 
@@ -118,8 +118,7 @@ Lucide React only. Sizes: `w-5 h-5` default, `w-4 h-4` in buttons, `w-6 h-6` in 
 
 ## 5. Role-Specific Design Specs
 
-> Full specs with hex tables, button styles, typography per role:
-> `brv query "Kaihle design system role-specific specs"`
+> Hex values per role: `frontend/packages/ui/tailwind.config.js`. Screen specs per role: `docs/design/screens/`.
 
 **Key rules per role (never violate):**
 
@@ -222,5 +221,5 @@ Every list component MUST have an empty state — never a blank area.
 | Shared components | `frontend/packages/ui/src/components/` |
 | Mastery helper | `frontend/packages/types/src/mastery.ts` |
 | Screen specs per role | `docs/design/screens/` |
-| Full role-specific hex + button specs | `brv query "Kaihle design system role-specific specs"` |
-| Spacing, subject colors, type scale | `brv query "Kaihle design system type scale spacing subject colors"` |
+| Full role-specific hex values | `frontend/packages/ui/tailwind.config.js` |
+| Spacing, subject colors, type scale | `frontend/packages/ui/tailwind.config.js`, `frontend/packages/types/src/subjects.ts` |
