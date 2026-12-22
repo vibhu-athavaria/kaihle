@@ -6,10 +6,11 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.llm_usage import LlmUsageEvent
-from app.models.school import School
+from app.models.school import School, SchoolType
 from app.models.user import User
 from app.services.eval_prod import sampler
 from app.services.eval_prod.sampler import (
@@ -166,6 +167,35 @@ async def test_sample_when_event_has_school_then_school_id_carried_and_null_kept
     by_id = {e.id: e for e in await _sample(db_session, kaihle_admin)}
     assert by_id[with_school[0]].school_id == school.id
     assert by_id[without[0]].school_id is None
+
+
+@pytest_asyncio.fixture(params=[SchoolType.TEACHER_WORKSPACE, SchoolType.FAMILY])
+async def workspace(request: pytest.FixtureRequest, db_session: AsyncSession) -> School:
+    ws = School(
+        id=uuid.uuid4(), name="Workspace", slug=f"ws-{uuid.uuid4().hex[:8]}", status="active", type=request.param
+    )
+    db_session.add(ws)
+    await db_session.commit()
+    return ws
+
+
+async def test_sample_when_event_from_workspace_then_excluded_by_default(
+    db_session: AsyncSession, kaihle_admin: User, school: School, workspace: School
+) -> None:
+    keep_school = await _seed(db_session, 1, school_id=school.id)
+    keep_platform = await _seed(db_session, 1)
+    await _seed(db_session, 2, school_id=workspace.id)
+    ids = {e.id for e in await _sample(db_session, kaihle_admin)}
+    assert ids == set(keep_school + keep_platform)
+
+
+async def test_sample_when_include_workspaces_then_workspace_events_included(
+    db_session: AsyncSession, kaihle_admin: User, school: School, workspace: School
+) -> None:
+    from_school = await _seed(db_session, 1, school_id=school.id)
+    from_workspace = await _seed(db_session, 1, school_id=workspace.id)
+    ids = {e.id for e in await _sample(db_session, kaihle_admin, include_workspaces=True)}
+    assert ids == set(from_school + from_workspace)
 
 
 async def test_load_scrub_names_when_school_given_then_returns_users_and_school_name(
