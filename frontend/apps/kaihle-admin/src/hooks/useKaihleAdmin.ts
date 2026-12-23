@@ -24,10 +24,16 @@ export interface School {
   admin_email: string | null;
 }
 
+/** GET /api/v1/platform/stats. Tenant counts are active rows only, split by `SchoolType`. */
 export interface PlatformStats {
+  /** Real schools (type SCHOOL) only; workspaces are counted separately. */
   total_schools: number;
-  total_students: number;
+  total_teacher_workspaces: number;
+  total_family_workspaces: number;
+  total_active_students: number;
   total_teachers: number;
+  assessments_completed_last_7_days: number;
+  generated_at: string;
   mrr: number;
   mrr_growth: number;
   uptime?: number;

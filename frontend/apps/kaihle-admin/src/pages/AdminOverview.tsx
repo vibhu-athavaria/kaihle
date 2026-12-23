@@ -11,19 +11,22 @@ import {
   School,
   RecentActivity as RecentActivityType,
 } from "../hooks/useKaihleAdmin";
-import { TrendingUp, Users, DollarSign, Activity } from "lucide-react";
+import { TrendingUp, Users, DollarSign, Activity, Home } from "lucide-react";
 
 function KPICard({
   icon,
   label,
   value,
   valueColor = "text-role-admin-ink",
+  detail,
   loading,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string | number;
   valueColor?: string;
+  /** Secondary line under the value, e.g. a breakdown of the total. */
+  detail?: string;
   loading?: boolean;
 }) {
   if (loading) {
@@ -43,7 +46,7 @@ function KPICard({
   }
   return (
     <Card className="bg-white border border-role-admin-border">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4" data-kpi={label}>
         <div className="w-12 h-12 rounded-xl bg-brand-light flex items-center justify-center text-brand-primary">
           {icon}
         </div>
@@ -52,6 +55,7 @@ function KPICard({
             {label}
           </p>
           <p className={`text-2xl font-bold ${valueColor}`}>{value}</p>
+          {detail && <p className="text-xs text-role-admin-subtle">{detail}</p>}
         </div>
       </div>
     </Card>
@@ -204,6 +208,10 @@ function RecentActivityList({ loading }: { loading?: boolean }) {
   );
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 export function AdminOverview() {
   const { logout } = useAuth();
   const { data: stats, isLoading: statsLoading } = usePlatformStats();
@@ -212,6 +220,8 @@ export function AdminOverview() {
   });
 
   const schools = schoolsData?.schools ?? [];
+  const teacherWorkspaces = stats?.total_teacher_workspaces ?? 0;
+  const familyWorkspaces = stats?.total_family_workspaces ?? 0;
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("en-US", {
       style: "currency",
@@ -234,17 +244,24 @@ export function AdminOverview() {
           <h2 className="text-xs font-bold uppercase tracking-widest text-role-admin-muted mb-4">
             Platform KPIs
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KPICard
-              icon={<TrendingUp className="w-6 h-6" />}
+              icon={<TrendingUp className="w-6 h-6" aria-hidden="true" />}
               label="Schools"
               value={stats?.total_schools ?? 0}
               loading={statsLoading}
             />
             <KPICard
+              icon={<Home className="w-6 h-6" aria-hidden="true" />}
+              label="Workspaces"
+              value={teacherWorkspaces + familyWorkspaces}
+              detail={`${plural(teacherWorkspaces, "teacher", "teachers")} · ${plural(familyWorkspaces, "family", "families")}`}
+              loading={statsLoading}
+            />
+            <KPICard
               icon={<Users className="w-6 h-6" />}
               label="Students"
-              value={stats?.total_students ?? 0}
+              value={stats?.total_active_students ?? 0}
               loading={statsLoading}
             />
             <KPICard

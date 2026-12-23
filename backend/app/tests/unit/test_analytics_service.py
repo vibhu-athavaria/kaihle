@@ -8,7 +8,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas.analytics import OnboardingFunnel, SchoolAnalyticsData
+from app.models.school import SchoolType
+from app.schemas.analytics import OnboardingFunnel, PlatformStats, SchoolAnalyticsData
 from app.services.analytics_service import AnalyticsService
 
 SCHOOL_ID = uuid4()
@@ -188,3 +189,75 @@ async def test_get_school_analytics_when_cache_miss_then_result_is_cached(
     call_args = mock_redis.setex.call_args
     # setex(key, ttl, value) — TTL is the second positional argument
     assert call_args[0][1] == 300
+
+
+def _make_rows_result(rows: list[tuple[SchoolType, int]]) -> MagicMock:
+    result = MagicMock()
+    result.all.return_value = rows
+    return result
+
+
+async def test_get_platform_stats_when_workspaces_exist_then_counts_them_apart_from_schools(
+    service: AnalyticsService, mock_db: MagicMock
+) -> None:
+    # Arrange: active tenants grouped by type, then students, teachers, assessments
+    mock_db.execute.side_effect = [
+        _make_rows_result([(SchoolType.SCHOOL, 3), (SchoolType.TEACHER_WORKSPACE, 2), (SchoolType.FAMILY, 1)]),
+        _make_count_result(40),
+        _make_count_result(5),
+        _make_count_result(12),
+    ]
+
+    # Act
+    stats = await service.get_platform_stats()
+
+    # Assert
+    assert stats.total_schools == 3
+    assert stats.total_teacher_workspaces == 2
+    assert stats.total_family_workspaces == 1
+    assert stats.total_active_students == 40
+    assert stats.total_teachers == 5
+    assert stats.assessments_completed_last_7_days == 12
+
+
+async def test_get_platform_stats_when_a_type_has_no_tenants_then_zero(
+    service: AnalyticsService, mock_db: MagicMock
+) -> None:
+    # Arrange: only real schools exist
+    mock_db.execute.side_effect = [
+        _make_rows_result([(SchoolType.SCHOOL, 4)]),
+        _make_count_result(0),
+        _make_count_result(0),
+        _make_count_result(0),
+    ]
+
+    # Act
+    stats = await service.get_platform_stats()
+
+    # Assert
+    assert stats.total_schools == 4
+    assert stats.total_teacher_workspaces == 0
+    assert stats.total_family_workspaces == 0
+
+
+async def test_get_platform_stats_when_cache_hit_then_db_not_queried(
+    service: AnalyticsService, mock_db: MagicMock, mock_redis: MagicMock
+) -> None:
+    # Arrange
+    cached = PlatformStats(
+        total_schools=2,
+        total_teacher_workspaces=7,
+        total_family_workspaces=3,
+        total_active_students=10,
+        total_teachers=4,
+        assessments_completed_last_7_days=1,
+        generated_at=datetime.now(UTC),
+    )
+    mock_redis.get = AsyncMock(return_value=cached.model_dump_json().encode())
+
+    # Act
+    stats = await service.get_platform_stats()
+
+    # Assert
+    assert stats == cached
+    mock_db.execute.assert_not_called()

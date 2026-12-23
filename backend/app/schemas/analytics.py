@@ -66,9 +66,15 @@ SchoolAnalytics = SchoolAnalyticsData
 
 
 class PlatformStats(BaseModel):
-    """KaihleAdmin view — platform-wide counts across all schools."""
+    """KaihleAdmin view — platform-wide counts across all tenants.
+
+    Tenant counts cover active rows only and are split by `schools.type`: `total_schools` is real
+    schools (SCHOOL); self-serve workspaces are counted separately.
+    """
 
     total_schools: int
+    total_teacher_workspaces: int
+    total_family_workspaces: int
     total_active_students: int
     total_teachers: int
     assessments_completed_last_7_days: int
