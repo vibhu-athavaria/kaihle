@@ -4,7 +4,7 @@ import { AdminLayout } from "@kaihle/ui";
 import { Card, Badge, Button, Skeleton } from "@kaihle/ui";
 import { useAuth } from "@kaihle/auth";
 import { useAdminSchools } from "../hooks/useKaihleAdmin";
-import { School } from "../hooks/useKaihleAdmin";
+import { School, SchoolType } from "../hooks/useKaihleAdmin";
 import { Plus, Filter } from "lucide-react";
 import { AdminCreateSchoolModal } from "./AdminCreateSchoolModal";
 
@@ -15,6 +15,24 @@ const filterTabs: { key: FilterTab; label: string }[] = [
   { key: "ACTIVE", label: "Active" },
   { key: "TRIAL", label: "Trial" },
   { key: "SUSPENDED", label: "Suspended" },
+];
+
+type TypeTab = "ALL" | SchoolType;
+
+const SCHOOL_TYPE_LABELS: Record<SchoolType, { one: string; many: string }> = {
+  SCHOOL: { one: "School", many: "Schools" },
+  TEACHER_WORKSPACE: { one: "Teacher workspace", many: "Teacher workspaces" },
+  FAMILY: { one: "Family", many: "Families" },
+};
+
+const typeTabs: { key: TypeTab; label: string }[] = [
+  { key: "ALL", label: "All types" },
+  { key: "SCHOOL", label: SCHOOL_TYPE_LABELS.SCHOOL.many },
+  {
+    key: "TEACHER_WORKSPACE",
+    label: SCHOOL_TYPE_LABELS.TEACHER_WORKSPACE.many,
+  },
+  { key: "FAMILY", label: SCHOOL_TYPE_LABELS.FAMILY.many },
 ];
 
 function getStatusBadgeVariant(
@@ -35,9 +53,11 @@ function getStatusBadgeVariant(
 function SchoolsTable({
   schools,
   loading,
+  emptyLabel,
 }: {
   schools: School[];
   loading?: boolean;
+  emptyLabel: string;
 }) {
   if (loading) {
     return (
@@ -59,7 +79,7 @@ function SchoolsTable({
   if (schools.length === 0) {
     return (
       <div className="text-center py-12">
-        <p className="text-role-admin-muted">No schools found</p>
+        <p className="text-role-admin-muted">No {emptyLabel} found</p>
       </div>
     );
   }
@@ -70,6 +90,9 @@ function SchoolsTable({
           <tr className="border-b border-role-admin-border">
             <th className="text-left py-3 px-4 text-xs font-bold uppercase tracking-widest text-role-admin-muted">
               Name
+            </th>
+            <th className="text-left py-3 px-4 text-xs font-bold uppercase tracking-widest text-role-admin-muted">
+              Type
             </th>
             <th className="text-left py-3 px-4 text-xs font-bold uppercase tracking-widest text-role-admin-muted">
               Plan
@@ -102,6 +125,11 @@ function SchoolsTable({
                   </span>
                 )}
               </td>
+              <td className="py-3 px-4">
+                <Badge variant={school.type === "SCHOOL" ? "neutral" : "info"}>
+                  {SCHOOL_TYPE_LABELS[school.type].one}
+                </Badge>
+              </td>
               <td className="py-3 px-4 text-sm text-role-admin-subtle">
                 {school.plan_tier}
               </td>
@@ -127,6 +155,7 @@ export function AdminSchools() {
   const { logout } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeFilter, setActiveFilter] = useState<FilterTab>("ALL");
+  const [activeType, setActiveType] = useState<TypeTab>("ALL");
 
   const showCreateModal = searchParams.get("action") === "create";
 
@@ -147,6 +176,7 @@ export function AdminSchools() {
   const { data: schoolsData, isLoading } = useAdminSchools({
     page_size: 50,
     status: activeFilter === "ALL" ? undefined : activeFilter,
+    type: activeType === "ALL" ? undefined : activeType,
   });
 
   const schools = schoolsData?.schools ?? [];
@@ -180,10 +210,39 @@ export function AdminSchools() {
               </button>
             ))}
           </div>
+          <div
+            className="h-6 w-px bg-role-admin-border mx-2"
+            aria-hidden="true"
+          />
+          <div className="flex gap-1" role="group" aria-label="Filter by type">
+            {typeTabs.map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveType(tab.key)}
+                aria-pressed={activeType === tab.key}
+                className={[
+                  "px-4 py-2 text-sm font-semibold rounded-lg transition-colors",
+                  activeType === tab.key
+                    ? "bg-brand-primary text-white"
+                    : "text-role-admin-subtle hover:bg-gray-100",
+                ].join(" ")}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <Card className="bg-white border border-role-admin-border p-0 overflow-hidden">
-          <SchoolsTable schools={schools} loading={isLoading} />
+          <SchoolsTable
+            schools={schools}
+            loading={isLoading}
+            emptyLabel={
+              activeType === "ALL"
+                ? "schools"
+                : SCHOOL_TYPE_LABELS[activeType].many.toLowerCase()
+            }
+          />
         </Card>
       </div>
 

@@ -55,7 +55,7 @@ Top nav right: `[+ Add school]` green button + avatar.
 **Route:** `/kaihle-admin/overview`
 
 ### Layout (top to bottom)
-1. KPI row: Total schools · Total students · MRR (green value) · Platform onboarding rate
+1. KPI row: Schools (real schools only, `type = SCHOOL`) · Workspaces (teacher + family total, with the split underneath) · Students · MRR (green value) · Platform onboarding rate
 2. System health bar: API uptime · Avg latency · Redis status · Celery workers · LLM provider status
 3. Schools-at-a-glance table: name, status, plan, students, trial expiry (coloured urgency)
 4. Recent activity feed: timestamped event log, newest first, limit 10

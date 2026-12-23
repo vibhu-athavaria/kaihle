@@ -407,6 +407,8 @@ class TestPlatformStats:
 
         platform_stub = PlatformStats(
             total_schools=2,
+            total_teacher_workspaces=3,
+            total_family_workspaces=1,
             total_active_students=10,
             total_teachers=4,
             assessments_completed_last_7_days=20,
@@ -426,6 +428,8 @@ class TestPlatformStats:
         assert response.status_code == 200
         data = response.json()
         assert data["total_schools"] == 2
+        assert data["total_teacher_workspaces"] == 3
+        assert data["total_family_workspaces"] == 1
         assert data["total_active_students"] == 10
 
     @pytest.mark.asyncio

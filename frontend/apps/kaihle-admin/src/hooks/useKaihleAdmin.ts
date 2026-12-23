@@ -1,6 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@kaihle/auth";
 
+/** Kind of tenant: a real school, or a self-serve workspace (backend `SchoolType`). */
+export type SchoolType = "SCHOOL" | "TEACHER_WORKSPACE" | "FAMILY";
+
 export interface School {
   id: string;
   name: string;
@@ -11,6 +14,7 @@ export interface School {
   plan_tier: string;
   subscription_status: "ACTIVE" | "TRIAL" | "SUSPENDED";
   joined: string;
+  type: SchoolType;
   trial_expires_at: string | null;
   trial_end_date: string | null;
   teacher_count: number;
@@ -20,10 +24,16 @@ export interface School {
   admin_email: string | null;
 }
 
+/** GET /api/v1/platform/stats. Tenant counts are active rows only, split by `SchoolType`. */
 export interface PlatformStats {
+  /** Real schools (type SCHOOL) only; workspaces are counted separately. */
   total_schools: number;
-  total_students: number;
+  total_teacher_workspaces: number;
+  total_family_workspaces: number;
+  total_active_students: number;
   total_teachers: number;
+  assessments_completed_last_7_days: number;
+  generated_at: string;
   mrr: number;
   mrr_growth: number;
   uptime?: number;
@@ -65,6 +75,7 @@ export function usePlatformStats() {
 export function useAdminSchools(params?: {
   page_size?: number;
   status?: string;
+  type?: SchoolType;
 }) {
   return useQuery({
     queryKey: ["admin", "schools", params],

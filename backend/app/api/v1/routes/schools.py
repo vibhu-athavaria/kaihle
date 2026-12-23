@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import CurrentUser, _check_school_access, require_role, require_school_operator
+from app.models.school import SchoolType
 from app.models.user import UserRole
 from app.schemas.school import (
     SchoolCreate,
@@ -35,6 +36,7 @@ def _school_to_response(school: Any, admin_user: Any = None) -> SchoolResponse:
         timezone=school.timezone,
         is_active=school.status == "active",
         joined=school.created_at.isoformat(),
+        type=school.type,
         admin_user_id=admin_user.id if admin_user else None,
         admin_email=admin_user.email if admin_user else None,
     )
@@ -59,12 +61,13 @@ async def create_school(
 async def list_schools(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    school_type: SchoolType | None = Query(None, alias="type"),
     _: CurrentUser = Depends(require_role(UserRole.KAIHLE_ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> SchoolListResponse:
-    """List all schools with pagination. KaihleAdmin only."""
+    """List all tenants with pagination, optionally one type only. KaihleAdmin only."""
     service = SchoolService(db)
-    schools, total = await service.list_schools(page, page_size)
+    schools, total = await service.list_schools(page, page_size, school_type=school_type)
     return SchoolListResponse(
         schools=[_school_to_response(s) for s in schools],
         total=total,

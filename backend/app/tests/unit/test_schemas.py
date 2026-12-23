@@ -503,6 +503,8 @@ class TestSchemaInstantiation:
     def test_platform_stats(self):
         p = PlatformStats(
             total_schools=5,
+            total_teacher_workspaces=8,
+            total_family_workspaces=2,
             total_active_students=500,
             total_teachers=50,
             assessments_completed_last_7_days=200,

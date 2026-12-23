@@ -4,6 +4,8 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.models.school import SchoolType
+
 
 class SchoolCreate(BaseModel):
     """Schema for creating a new school."""
@@ -39,6 +41,7 @@ class SchoolResponse(BaseModel):
     timezone: str
     is_active: bool
     joined: str
+    type: SchoolType
     # Admin user info - available when fetching single school
     admin_user_id: uuid.UUID | None = None
     admin_email: str | None = None

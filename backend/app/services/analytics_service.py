@@ -16,7 +16,7 @@ from app.models.assessment import Assessment, AttemptStatus, StudentAttempt
 from app.models.curriculum import Subject
 from app.models.gap import GapState
 from app.models.onboarding import StudentLearningProfile
-from app.models.school import Class, ClassEnrollment, School
+from app.models.school import Class, ClassEnrollment, School, SchoolType
 from app.models.study_plan import StudyPlan, StudyPlanStatus
 from app.models.user import User, UserRole
 from app.schemas.analytics import (
@@ -174,13 +174,14 @@ class AnalyticsService:
         return summaries
 
     async def get_platform_stats(self) -> PlatformStats:
-        cache_key = "analytics:platform"
+        # v2: the payload gained per-type tenant counts; a v1 entry would fail validation.
+        cache_key = "analytics:platform:v2"
         cached = await self._redis.get(cache_key)
         if cached:
             cached_str = cached.decode("utf-8") if isinstance(cached, bytes) else cached
             return PlatformStats.model_validate_json(cached_str)
 
-        total_schools = await self._count(select(func.count(School.id)).where(School.status == "active"))
+        tenants_by_type = await self._count_active_tenants_by_type()
         total_active_students = await self._count(
             select(func.count(User.id)).where(
                 User.role == UserRole.STUDENT,
@@ -201,7 +202,9 @@ class AnalyticsService:
             )
         )
         result = PlatformStats(
-            total_schools=total_schools,
+            total_schools=tenants_by_type.get(SchoolType.SCHOOL, 0),
+            total_teacher_workspaces=tenants_by_type.get(SchoolType.TEACHER_WORKSPACE, 0),
+            total_family_workspaces=tenants_by_type.get(SchoolType.FAMILY, 0),
             total_active_students=total_active_students,
             total_teachers=total_teachers,
             assessments_completed_last_7_days=assessments_7d,
@@ -268,6 +271,13 @@ class AnalyticsService:
             count=len(completed_ids),
         )
         return completed_ids
+
+    async def _count_active_tenants_by_type(self) -> dict[SchoolType, int]:
+        """Active `schools` rows per type, in one grouped query. Types with no rows are absent."""
+        result = await self._db.execute(
+            select(School.type, func.count(School.id)).where(School.status == "active").group_by(School.type)
+        )
+        return {SchoolType(school_type): count for school_type, count in result.all()}
 
     async def _count(self, stmt: Executable) -> int:
         result = await self._db.execute(stmt)
