@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Node.js runtime only: keep .nvmrc, frontend engines and the app Dockerfiles on the newest Node LTS, bumped together in one PR.",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["nvm", "npm", "custom.regex"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "FROM node:<major>-alpine. Docker versioning ignores LTS for suffixed tags, so read the major against the LTS-aware node-version source instead.",
+      "managerFilePatterns": ["/(^|/)Dockerfile(\\.dev)?$/"],
+      "matchStrings": ["FROM node:(?<currentValue>\\d+)-alpine"],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version",
+      "versioningTemplate": "node"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Everything except the Node runtime is out of scope for this config.",
+      "matchPackageNames": ["*"],
+      "enabled": false
+    },
+    {
+      "description": "Node runtime: .nvmrc (nvm), engines.node (npm) and the Dockerfiles (custom.regex), one PR per new LTS major.",
+      "matchDepNames": ["node"],
+      "matchDatasources": ["node-version"],
+      "enabled": true,
+      "groupName": "Node.js LTS",
+      "commitMessageTopic": "Node.js"
+    }
+  ]
+}

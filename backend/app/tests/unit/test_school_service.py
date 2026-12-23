@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.curriculum import Curriculum
-from app.models.school import School, SchoolCurriculum
+from app.models.school import School, SchoolCurriculum, SchoolType
 from app.models.user import User, UserRole
 from app.schemas.school import SchoolCreate, SchoolUpdate
 from app.services.school_service import SchoolService
@@ -147,6 +147,44 @@ class TestListSchools:
         # Assert - verify offset is calculated correctly (page-1 * page_size = 10)
         call_args = mock_db.execute.call_args
         assert call_args is not None
+
+    @pytest.mark.asyncio
+    async def test_list_schools_when_type_given_then_filters_rows_and_total_by_type(
+        self, school_service: SchoolService, mock_db: MagicMock
+    ) -> None:
+        """Both the page query and the count query carry the type filter."""
+        # Arrange
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = []
+        mock_db.execute = AsyncMock(return_value=mock_result)
+        mock_db.scalar = AsyncMock(return_value=0)
+
+        # Act
+        await school_service.list_schools(page=1, page_size=20, school_type=SchoolType.FAMILY)
+
+        # Assert
+        page_sql = str(mock_db.execute.call_args[0][0].compile(compile_kwargs={"literal_binds": True}))
+        count_sql = str(mock_db.scalar.call_args[0][0].compile(compile_kwargs={"literal_binds": True}))
+        assert "schools.type = 'FAMILY'" in page_sql
+        assert "schools.type = 'FAMILY'" in count_sql
+
+    @pytest.mark.asyncio
+    async def test_list_schools_when_no_type_then_no_type_filter(
+        self, school_service: SchoolService, mock_db: MagicMock
+    ) -> None:
+        """Without a type every kind of tenant is listed."""
+        # Arrange
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = []
+        mock_db.execute = AsyncMock(return_value=mock_result)
+        mock_db.scalar = AsyncMock(return_value=0)
+
+        # Act
+        await school_service.list_schools(page=1, page_size=20)
+
+        # Assert
+        page_sql = str(mock_db.execute.call_args[0][0].compile(compile_kwargs={"literal_binds": True}))
+        assert "schools.type =" not in page_sql
 
 
 class TestGetSchool:

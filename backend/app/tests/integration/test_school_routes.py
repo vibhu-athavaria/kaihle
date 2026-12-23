@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token
 from app.models.curriculum import Curriculum, Grade, Subject
-from app.models.school import Class, School, SchoolCurriculum
+from app.models.school import Class, School, SchoolCurriculum, SchoolType
 from app.models.user import User, UserRole
 
 
@@ -276,6 +276,61 @@ class TestListSchools:
         assert data["page_size"] == 3
         assert len(data["schools"]) <= 3
         assert data["total"] >= 5
+
+    @pytest.mark.asyncio
+    async def test_list_schools_when_type_filter_then_returns_only_that_type(
+        self, client: AsyncClient, kaihle_admin: User, db_session: AsyncSession
+    ) -> None:
+        """?type=FAMILY lists family workspaces only, and each row reports its type."""
+        for school_type in (SchoolType.SCHOOL, SchoolType.TEACHER_WORKSPACE, SchoolType.FAMILY):
+            db_session.add(
+                School(
+                    id=uuid.uuid4(),
+                    name=f"{school_type} tenant",
+                    slug=f"t-{uuid.uuid4().hex[:8]}",
+                    status="active",
+                    type=school_type,
+                )
+            )
+        await db_session.commit()
+
+        response = await client.get("/api/v1/schools?type=FAMILY&page_size=100", headers=make_auth_header(kaihle_admin))
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["schools"]
+        assert {s["type"] for s in data["schools"]} == {"FAMILY"}
+        assert data["total"] == len(data["schools"])
+
+    @pytest.mark.asyncio
+    async def test_list_schools_when_no_type_filter_then_rows_report_their_type(
+        self, client: AsyncClient, kaihle_admin: User, db_session: AsyncSession
+    ) -> None:
+        """Unfiltered listing includes workspaces, and a legacy school reports SCHOOL."""
+        school = School(id=uuid.uuid4(), name="Real school", slug=f"r-{uuid.uuid4().hex[:8]}", status="active")
+        workspace = School(
+            id=uuid.uuid4(),
+            name="Teacher workspace",
+            slug=f"w-{uuid.uuid4().hex[:8]}",
+            status="active",
+            type=SchoolType.TEACHER_WORKSPACE,
+        )
+        db_session.add_all([school, workspace])
+        await db_session.commit()
+
+        response = await client.get("/api/v1/schools?page_size=100", headers=make_auth_header(kaihle_admin))
+
+        assert response.status_code == 200
+        types_by_id = {s["id"]: s["type"] for s in response.json()["schools"]}
+        assert types_by_id[str(school.id)] == "SCHOOL"
+        assert types_by_id[str(workspace.id)] == "TEACHER_WORKSPACE"
+
+    @pytest.mark.asyncio
+    async def test_list_schools_when_type_unknown_then_422(self, client: AsyncClient, kaihle_admin: User) -> None:
+        """An unknown type is rejected, not silently ignored."""
+        response = await client.get("/api/v1/schools?type=CLUB", headers=make_auth_header(kaihle_admin))
+
+        assert response.status_code == 422
 
     @pytest.mark.asyncio
     async def test_list_schools_when_teacher_then_403(self, client: AsyncClient, test_teacher: User) -> None:
