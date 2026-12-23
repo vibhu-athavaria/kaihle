@@ -124,7 +124,7 @@ Tests: signup happy path, duplicate email, rate limit returns 429, invalid kind,
 
 ### Phase 4: platform operations (S7, S8)
 
-1. Kaihle Admin: `type` filter and tabs on the schools list (`list_schools` has no filter).
+1. Kaihle Admin: `type` filter and tabs on the schools list (`list_schools` has no filter). Done (S7b): `GET /schools?type=` (422 on an unknown type), `type` on every `SchoolResponse`, type tabs and a Type column on `AdminSchools`.
 2. `analytics_service` counts all active schools. Count `SCHOOL` separately from workspaces.
 3. Per-workspace LLM cost cap using `llm_usage_events.school_id`. Free signup plus LLM generation is a cost exposure with no guard today. [Likely]
 4. Exclude workspace schools from the production eval sampler by default (`services/eval_prod/sampler.py`). Done (S7a): `include_workspaces=False` by default; platform-level events (`school_id` NULL) are kept.

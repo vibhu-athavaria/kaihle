@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import mask_email
 from app.core.security import hash_password
 from app.models.curriculum import Curriculum
-from app.models.school import Class, School, SchoolCurriculum
+from app.models.school import Class, School, SchoolCurriculum, SchoolType
 from app.models.user import User, UserRole
 from app.schemas.school import SchoolCreate, SchoolUpdate
 
@@ -79,26 +79,30 @@ class SchoolService:
 
         return school
 
-    async def list_schools(self, page: int = 1, page_size: int = 20) -> tuple[list[School], int]:
+    async def list_schools(
+        self, page: int = 1, page_size: int = 20, school_type: SchoolType | None = None
+    ) -> tuple[list[School], int]:
         """List schools with pagination.
 
         Args:
             page: Page number (1-indexed)
             page_size: Number of items per page
+            school_type: Only this kind of tenant (real schools or a workspace type); None lists all
 
         Returns:
             Tuple of (list of schools, total count)
         """
         offset = (page - 1) * page_size
+        filters = [] if school_type is None else [School.type == school_type]
 
         # Get paginated results
         result = await self.db.execute(
-            select(School).order_by(School.created_at.desc()).offset(offset).limit(page_size)
+            select(School).where(*filters).order_by(School.created_at.desc()).offset(offset).limit(page_size)
         )
         schools = result.scalars().all()
 
         # Get total count
-        total = await self.db.scalar(select(func.count()).select_from(School))
+        total = await self.db.scalar(select(func.count()).select_from(School).where(*filters))
 
         return list(schools), total or 0
 
